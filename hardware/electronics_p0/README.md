@@ -58,6 +58,18 @@ something.
 |---|---|---|
 | E01 mount, 69 × 44 × 177 mm | as exported: base on the bed | none expected; use a brim (it's tall) |
 | E02 battery strap, 47 × 22 × 3.8 mm | as exported: flat | none |
+| E03 nut holder, 14 × 28 × 20 mm (a tool, not part of the robot) | as exported: pocket face on the bed | none |
+
+E03 holds the two M3 nuts under the plate's middle holes, (0, ±7), so they don't have to be held by hand. It's built
+by `cad/nut_holder.py`.
+- **Shape:** a block that tapers down to a small ribbed knob, 20 mm tall, so it stays clear of the leg wires.
+- **Use:** drop a nut into each hex pocket and press the holder up against the plate's underside by its knob. Drive the
+  two screws from the top; the pockets stop the nuts turning. Pull the holder straight down: the screw tips sit in
+  holes under the nuts, so it slides off.
+- **Pockets:** 5.9 mm across flats for a standard M3 nut (5.5 mm, DIN 934), and 2.0 mm deep, so a 2.4 mm nut stands
+  0.4 mm proud and seats on the plate. For other nuts, set `NUT_AF` and `NUT_H` and rerun.
+
+![nut holder](renders/nut_holder.png)
 
 ## Screws and pilots
 
@@ -93,7 +105,7 @@ To check the M2.5 size, print `fit_tests/m25_thread_test_print.stl`, a 22 × 10.
 ## Assembly
 
 1. Set the empty mount on T03's floor. Without the torso, set it on the plate.
-2. Drive the four base screws down through the counterbores. Do this first: the middle pair are reached straight down
+2. Drive the four base screws down through the counterbores, holding the middle pair's nuts with E03. Do this first: the middle pair are reached straight down
    the pouch, past the spine's back face, and the IMU and the Waveshare cover the front pair.
 3. Fit the IMU, the Waveshare and the Pi.
 4. Put the battery in the pouch, leads up and against the spine. Screw the strap across the back. A pad on the strap

@@ -28,8 +28,11 @@ import argparse
 import csv
 import json
 import math
+import os
 import pickle
 import select
+import signal
+import struct
 import sys
 import termios
 import threading
@@ -121,6 +124,8 @@ def find_ports():
             servo = p.device
         elif p.vid == VID_IMU:
             imu = p.device
+    if servo is None and Path("/dev/serial0").exists():   # Raspberry Pi: the adapter's UART header on pins 8/10
+        servo = "/dev/serial0"                            # (adapter jumper on A: UART-SERVO)
     return servo, imu
 
 
@@ -390,6 +395,141 @@ class Imu:
         self.ser.close()
 
 
+class ImuI2C(Imu):
+    """The MPU6050/6500 wired straight to the Raspberry Pi's I2C (pins 1 3.3 V, 3 SDA, 5 SCL, 6 GND). Runs the RP2040
+    firmware's filter (hardware/imu/imu_stream.py) here in a thread, so the policy sees the same signal: the sensor read
+    at 200 Hz, gyro bias removed, gravity from a complementary filter (accelerometer weight 0.02 per step, used only
+    within 0.15 g of 1 g), a sample every second step (100 Hz). Same interface as Imu."""
+    ADDR, ACC_LSB, GYR_RAD = 0x68, 16384.0, math.pi / 180 / 32.8      # +-2 g, +-1000 dps
+    DT, EVERY, ALPHA, GATE = 0.005, 2, 0.02, 0.15
+
+    def __init__(self, bus=1, R=None):
+        from smbus2 import SMBus
+        self.bus = SMBus(bus)
+        self.R = np.eye(3) if R is None else np.asarray(R, float)
+        self.g_s = self.w_s = None
+        self.a_s = np.full(3, np.nan)
+        self.t = self.t_perf = 0.0
+        self.samples = None
+        self.seq = None
+        self.gaps = 0
+        self.i2c_errors = 0
+        self.msgs = []
+        self._stop = self._rebias_req = False
+        try:
+            self._setup()
+        except OSError:
+            sys.exit(f"no answer from the IMU at 0x{self.ADDR:02x} on I2C bus {bus}: check the wiring (pins 1, 3, 5, 6)")
+        self.bias = self._measure_bias()
+        self.th = threading.Thread(target=self._loop, daemon=True)
+        self.th.start()
+        if not self.wait(1.0):
+            sys.exit("IMU on I2C is not producing samples")
+
+    def _setup(self):
+        self.bus.write_byte_data(self.ADDR, 0x6B, 0x00)    # wake
+        time.sleep(0.1)
+        self.bus.write_byte_data(self.ADDR, 0x1C, 0x00)    # accel +-2 g
+        self.bus.write_byte_data(self.ADDR, 0x1B, 0x10)    # gyro +-1000 dps
+        self.bus.write_byte_data(self.ADDR, 0x1A, 0x03)    # DLPF ~44 Hz
+
+    def _read(self):
+        """(ax, ay, az) in g and (wx, wy, wz) in rad/s, sensor axes; retried at once on a glitch."""
+        for _ in range(5):
+            try:
+                ax, ay, az, _t, gx, gy, gz = struct.unpack(">hhhhhhh", bytes(self.bus.read_i2c_block_data(self.ADDR, 0x3B, 14)))
+                L, W = self.ACC_LSB, self.GYR_RAD
+                return ax / L, ay / L, az / L, gx * W, gy * W, gz * W
+            except OSError:
+                self.i2c_errors += 1
+        self.msgs.append(f"E no answer from the IMU at 0x{self.ADDR:02x}")
+        try:
+            self._setup()
+        except OSError:
+            time.sleep(0.02)
+        return None
+
+    def _measure_bias(self, n=200):
+        s, k = [0.0, 0.0, 0.0], 0
+        while k < n:
+            r = self._read()
+            if r:
+                s = [s[i] + r[3 + i] for i in range(3)]
+                k += 1
+            time.sleep(self.DT)
+        return [v / n for v in s]
+
+    def _loop(self):
+        r = None
+        while r is None and not self._stop:
+            r = self._read()
+        n = math.sqrt(r[0] ** 2 + r[1] ** 2 + r[2] ** 2) or 1.0
+        g = [-r[0] / n, -r[1] / n, -r[2] / n]          # at rest the accelerometer reads +1 g UP; gravity points down
+        k = seq = 0
+        sa = [0.0, 0.0, 0.0]
+        dt = self.DT
+        t_next = time.perf_counter()
+        while not self._stop:
+            if self._rebias_req:
+                self.bias = self._measure_bias()
+                self.msgs.append("B %.4f %.4f %.4f" % tuple(self.bias))
+                self._rebias_req = False
+                t_next = time.perf_counter()
+            r = self._read()
+            if r is not None:
+                ax, ay, az = r[:3]
+                wx, wy, wz = r[3] - self.bias[0], r[4] - self.bias[1], r[5] - self.bias[2]
+                gx = g[0] - (wy * g[2] - wz * g[1]) * dt   # a world-fixed vector seen from the rotating body: dg/dt = -w x g
+                gy = g[1] - (wz * g[0] - wx * g[2]) * dt
+                gz = g[2] - (wx * g[1] - wy * g[0]) * dt
+                an = math.sqrt(ax * ax + ay * ay + az * az) or 1.0
+                al = self.ALPHA if abs(an - 1.0) < self.GATE else 0.0
+                gx, gy, gz = (1 - al) * gx - al * ax / an, (1 - al) * gy - al * ay / an, (1 - al) * gz - al * az / an
+                n = math.sqrt(gx * gx + gy * gy + gz * gz) or 1.0
+                g = [gx / n, gy / n, gz / n]
+                sa = [sa[0] + ax, sa[1] + ay, sa[2] + az]
+                k += 1
+                if k % self.EVERY == 0:
+                    seq += 1
+                    acc = [v / self.EVERY for v in sa]
+                    sa = [0.0, 0.0, 0.0]
+                    tp = time.perf_counter()
+                    self.g_s, self.w_s, self.a_s = np.array(g), np.array([wx, wy, wz]), np.array(acc)
+                    self.t, self.t_perf, self.seq = time.time(), tp, seq
+                    if self.samples is not None:
+                        self.samples.append((tp, seq, int(tp * 1e6) % 2 ** 30, *g, wx, wy, wz, *acc))
+            t_next += dt
+            wait = t_next - time.perf_counter()
+            if wait > 0:
+                time.sleep(wait)
+            else:
+                t_next = time.perf_counter()                # overran: don't try to catch up
+
+    def rebias(self):
+        """Re-zero the gyro (hold still), as the firmware's 'b'."""
+        n = len(self.msgs)
+        self._rebias_req = True
+        t0 = time.time()
+        while time.time() - t0 < 3.0 and not any(m.startswith("B ") for m in self.msgs[n:]):
+            time.sleep(0.02)
+        t0 = time.time()
+        while time.time() - self.t > 0.05 and time.time() - t0 < 1.0:
+            time.sleep(0.01)
+
+    def close(self):
+        self._stop = True
+        self.th.join(0.5)
+        self.bus.close()
+
+
+I2C_DEV = Path("/dev/i2c-1")
+
+
+def open_imu(port, R=None):
+    """port: a serial port (the RP2040 over USB) or 'i2c' (the sensor on the Pi's I2C)."""
+    return ImuI2C(1, R) if port == "i2c" else Imu(port, R)
+
+
 def load_mount():
     if not MOUNT_FILE.exists():
         sys.exit("no IMU mounting calibration yet: run `python policy_stand.py imu-calib` first")
@@ -415,12 +555,18 @@ class Servos:
         # position, speed, load, voltage, temperature (registers 56-63) in the same sync read (2026-11-11: voltage and
         # temperature logged per servo, to check for supply sag). current: up to register 70 (2026-11-21): + the error
         # status (65) and the present current (69-70), 7 more bytes per servo (~0.7 ms per read at 1 Mbps)
+        # 2026-11-25: read as two sync reads, 56-63 and 65-70. In one 15-byte read (56-70), R_hip_pitch (id 7), when
+        # mid-chain, garbled the last zero bit of its checksum in ~10 % of reads (on the Pi's UART; 9-14 bytes: rarer,
+        # 8: never in 3000 reads, and 65-70 alone: never), so the runner's 3 retries all failed every ~10 s at 50 Hz.
         self.current = current
-        self.rd = GroupSyncRead(bus.port, bus.pk, fb.ADDR["PRESENT_POS"], 15 if current else 8)
+        self.rd = GroupSyncRead(bus.port, bus.pk, fb.ADDR["PRESENT_POS"], 8)
+        self.rd2 = GroupSyncRead(bus.port, bus.pk, fb.ADDR["STATUS"], 6) if current else None   # status .. current
         self.load = np.zeros(len(self.joints)); self.volt = np.zeros(len(self.joints)); self.temp = np.zeros(len(self.joints))
         self.cur = np.zeros(len(self.joints)); self.status = np.zeros(len(self.joints), int)
         for i in self.ids:
             self.rd.addParam(i)
+            if self.rd2 is not None:
+                self.rd2.addParam(i)
         self.set_accel(None)
 
     def set_accel(self, accel):
@@ -453,10 +599,14 @@ class Servos:
             self.load[k] = -(ld & 0x3FF) if ld & 0x400 else ld          # sign-magnitude, 0.1 % of max torque
             self.volt[k] = self.rd.getData(j["id"], fb.ADDR["PRESENT_VOLT"], 1) / 10.0
             self.temp[k] = self.rd.getData(j["id"], fb.ADDR["PRESENT_TEMP"], 1)
-            if self.current:
-                c = self.rd.getData(j["id"], fb.ADDR["PRESENT_CURRENT"], 2)
-                self.cur[k] = (-(c & 0x7FFF) if c & 0x8000 else c) * fb.CURRENT_MA_PER_LSB    # mA
-                self.status[k] = self.rd.getData(j["id"], fb.ADDR["STATUS"], 1)
+        if self.current:        # logging only: a failed read keeps the previous values instead of stopping the run
+            for _ in range(2):
+                if self.rd2.txRxPacket() == COMM_SUCCESS:
+                    for k, j in enumerate(self.joints.values()):
+                        c = self.rd2.getData(j["id"], fb.ADDR["PRESENT_CURRENT"], 2)
+                        self.cur[k] = (-(c & 0x7FFF) if c & 0x8000 else c) * fb.CURRENT_MA_PER_LSB    # mA
+                        self.status[k] = self.rd2.getData(j["id"], fb.ADDR["STATUS"], 1)
+                    break
         return q, qd
 
     def write(self, q_rad):
@@ -493,14 +643,16 @@ class Keys:
         tty.setcbreak(self.fd)
         return self
 
+    # A dead terminal (SSH dropped) reads as "" (end of input), and "" is `in` every string of keys: it would count as
+    # any key (engage, turn). End of input is "q" (stop / abort) instead.
     def get(self):
         if select.select([sys.stdin], [], [], 0)[0]:
-            return sys.stdin.read(1)
+            return sys.stdin.read(1) or "q"
         return None
 
     def wait(self, valid):
         while True:
-            k = sys.stdin.read(1)
+            k = sys.stdin.read(1) or "q"
             if k in valid:
                 return k
 
@@ -512,13 +664,39 @@ class Keys:
 def cmd_ports(a):
     servo, imu = find_ports()
     print(f"servo bus: {servo or 'NOT FOUND (attach the CH343 adapter with usbipd)'}")
-    print(f"IMU:       {imu or 'NOT FOUND (attach the RP2040 with usbipd)'}")
+    print(f"IMU:       {imu or ('i2c (/dev/i2c-1: the sensor on the Pi\'s pins)' if I2C_DEV.exists() else 'NOT FOUND (attach the RP2040 with usbipd)')}")
+    if servo:
+        print(f"supply:    {battery_text(servo)}")
+
+
+BATTERY_2S = ((7.0, 0), (7.3, 15), (7.5, 35), (7.7, 55), (8.0, 80), (8.4, 100))   # resting volts -> % (rough)
+
+
+def battery_text(port):
+    """The supply voltage the servos report (0.1 V steps; the median over the servos that answer), as a rough 2S %."""
+    bus = open_bus(port)
+    try:
+        vs = [bus.r1(j["id"], fb.ADDR["PRESENT_VOLT"]) / 10 for j in bus.cfg["joints"].values()
+              if bus.ping(j["id"]) is not None]
+    except IOError as e:
+        return f"no reading ({e})"
+    finally:
+        bus.port.closePort()
+    if not vs:
+        return "no servo answers (servo power off, adapter jumper not on A, or TX/RX swapped)"
+    v = float(np.median(vs))
+    if v < 6.0:     # the servos sit behind the 5 V UBEC: they see its output, not the pack
+        return (f"servo supply {v:.1f} V (the 5 V UBEC's output; the battery itself isn't visible to the servos)"
+                f"  [{len(vs)} servos answering]")
+    pct = float(np.interp(v, *zip(*BATTERY_2S)))
+    return (f"{v:.1f} V, about {pct:.0f} % of a 2S pack (at rest; under load it reads lower)"
+            + ("  CHARGE NOW" if v <= 7.0 else "") + f"  [{len(vs)} servos answering]")
 
 
 def imu_port(a):
-    p = a.imu_port or find_ports()[1]
+    p = a.imu_port or find_ports()[1] or ("i2c" if I2C_DEV.exists() else None)
     if not p:
-        sys.exit("IMU (RP2040) not found: attach it with usbipd, or pass --imu-port")
+        sys.exit("IMU not found: attach the RP2040 with usbipd (or wire the sensor to the Pi's I2C), or pass --imu-port")
     return p
 
 
@@ -552,7 +730,7 @@ def cmd_imu_calib(a):
     old = np.array(yaml.safe_load(MOUNT_FILE.read_text())["R_sensor_to_pelvis"], float) if MOUNT_FILE.exists() else None
     if a.axis != "both" and old is None:
         sys.exit(f"no {MOUNT_FILE.name} yet to keep the other axis from: run `imu-calib` (both axes) first")
-    imu = Imu(imu_port(a))
+    imu = open_imu(imu_port(a))
     print("IMU mounting calibration (sensor axes -> pelvis axes: x forward, y left, z up), against the HIP PLATE: the\n"
           "simulator's pelvis frame is the plate, level when both boards are flat. Nothing moves. Each axis needs a\n"
           "spirit level (or a phone level app) along ONE direction only, on the plate or a face parallel to it.\n")
@@ -599,7 +777,7 @@ def cmd_imu_calib(a):
 
 
 def cmd_imu_check(a):
-    imu = Imu(imu_port(a), load_mount())
+    imu = open_imu(imu_port(a), load_mount())
     print("pelvis frame. Expect: upright ~ g (0, 0, -1); lean forward -> pitch +; lean left -> roll +;\n"
           "turn left (counter-clockwise from above) -> wz +.   Ctrl-C to stop.")
     try:
@@ -617,8 +795,8 @@ def cmd_imu_check(a):
 def cmd_timing(a):
     bus = open_bus(a.servo_port)
     sv = Servos(bus)
-    imu_p = a.imu_port or find_ports()[1]
-    imu = Imu(imu_p) if imu_p else None
+    imu_p = a.imu_port or find_ports()[1] or ("i2c" if I2C_DEV.exists() else None)
+    imu = open_imu(imu_p) if imu_p else None
     t_rd, t_wr = [], []
     q, _ = sv.read()
     for _ in range(200):
@@ -874,7 +1052,7 @@ def cmd_run(a):
     missing = [n for n, j in sv.joints.items() if bus.ping(j["id"]) is None]
     if missing:
         sys.exit(f"no answer from {missing}: connect both legs (and power)")
-    imu = Imu(imu_port(a), R)
+    imu = open_imu(imu_port(a), R)
     lo, hi = sv.limits_rad()
     roll_idx = [sv.names.index("L_hip_roll"), sv.names.index("R_hip_roll")]
     knee_idx = [sv.names.index("L_knee"), sv.names.index("R_knee")]
@@ -1502,10 +1680,19 @@ def cmd_run(a):
             break
 
 
+def _on_hangup(signum, frame):
+    """The SSH session died: the terminal is gone, so send further prints nowhere (a print to the dead terminal
+    would raise inside the stop handling) and stop the way Ctrl-C does: the run holds the stance pose, torque on.
+    Python's default for SIGHUP exits at once, leaving the servos frozen at the last command."""
+    devnull = open(os.devnull, "w")
+    sys.stdout = sys.stderr = devnull
+    raise KeyboardInterrupt
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--servo-port", help="default: auto-detect the CH343 adapter")
-    ap.add_argument("--imu-port", help="default: auto-detect the RP2040")
+    ap.add_argument("--imu-port", help="default: auto-detect the RP2040 (USB), else the Pi's I2C; 'i2c' forces I2C")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("ports")
     sp = sub.add_parser("imu-calib", help="IMU zero = the hip plate level; roll and pitch levelled separately")
@@ -1623,6 +1810,8 @@ def main():
                     "much (walk_state policies); the robot turns in place, then walks on if it was walking")
     sp.add_argument("--turn-done-deg", type=float, default=5.0, help="the turn counts as done within this heading error")
     a = ap.parse_args()
+    if hasattr(signal, "SIGHUP"):   # 2026-11-25, on the Pi over SSH: a dropped link stops like Ctrl-C (holds the stance)
+        signal.signal(signal.SIGHUP, _on_hangup)
     {"ports": cmd_ports, "imu-calib": cmd_imu_calib, "imu-check": cmd_imu_check, "timing": cmd_timing,
      "step-test": cmd_step_test, "reset-gains": cmd_reset_gains, "run": cmd_run}[a.cmd](a)
 

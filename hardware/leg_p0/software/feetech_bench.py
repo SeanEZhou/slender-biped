@@ -59,7 +59,11 @@ def detect_servo_port(default):
         found = [p.device for p in list_ports.comports() if p.vid == 0x1A86]
     except Exception:
         found = []
-    return found[0] if found else default
+    if found:
+        return found[0]
+    if not Path(default).exists() and Path("/dev/serial0").exists():   # Raspberry Pi: adapter's UART header, pins 8/10
+        return "/dev/serial0"
+    return default
 
 
 class Bus:
