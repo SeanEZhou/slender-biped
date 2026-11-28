@@ -1,0 +1,40 @@
+== gated
+gait z11_tL (params_0030M.pkl) sim robot vx 0.015 n 48 20s | c_K2ipL
+  up 100%  walked   5.0 cm (median of up)  touchdowns 237  |  landing speed p50   55 p90  133 mm/s  jolt after td p50  17.8 p90  21.9  mid-swing  15.3 (deg/s per tick)  clearance p10  1.7 p50  3.1 mm
+  gate holding (clock stopped) 31.6 % of the walking time
+  both feet down 97 % of the time: 3.52 s per step (stretches p50 2.32 s); a step every 3.62 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 21.4 p50 23.7 deg; peak in the swing p50 25.9 (lift-off / peak 92%)
+    shake (up): strongest above 2.5 Hz at 2.9 Hz, 19.3x the 2.5-12 Hz mean; step rate 0.83 Hz
+gait z11_tL (params_0030M.pkl) sim robot vx 0.025 n 48 20s | c_K2ipL
+  up 100%  walked   7.3 cm  touchdowns 331 (too few for landing stats)
+    shake (up): strongest above 2.5 Hz at 2.9 Hz, 17.8x the 2.5-12 Hz mean; step rate 0.83 Hz
+gait z11_tL (params_0030M.pkl) sim loose vx 0.02 n 48 20s | c_K2ipL
+  up  96%  walked  15.3 cm (median of up)  touchdowns 373  |  landing speed p50  169 p90  224 mm/s  jolt after td p50  27.3 p90  34.7  mid-swing  13.0 (deg/s per tick)  clearance p10  2.4 p50  7.7 mm
+  gate holding (clock stopped) 27.5 % of the walking time
+  both feet down 93 % of the time: 2.05 s per step (stretches p50 1.62 s); a step every 2.21 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 24.8 p50 28.2 deg; peak in the swing p50 30.2 (lift-off / peak 94%)
+startstop z11_tL (params_0030M.pkl) vx 0.025 stop 8.0s go 13.0s T 19.0s n 32 
+  up: after 3 s 32, at the stop command 32, at the restart 32, at the end 32 of 32
+  start: step 1: dx +19 (p10 +12) / dy 134 mm, step 2: dx +5 (p10 -11) / dy 131 mm, shift at 1st lift-off +13.5 deg (p10 +12.3; table +13.8)
+  stop: clock stopped 1.75 s after the command (p90 2.66), never 0 of 32
+  standing (before the restart): feet stagger |dx| p50 2 p90 6 mm, tilt wobble std p50 0.15 deg
+  restart: step 1: dx +9 (p10 +3) / dy 130 mm, step 2: dx +5 (p10 -3) / dy 129 mm, shift at 1st lift-off +12.3 deg (p10 +9.8; table +13.8)
+startstop z11_tL (params_0030M.pkl) vx 0.025 stop 8.0s go 13.0s T 19.0s n 32 dr_speed=[0.6,0.8] prof_acc=[15.0,40.0,40.0]
+  up: after 3 s 32, at the stop command 32, at the restart 32, at the end 32 of 32
+  start: step 1: dx +16 (p10 +8) / dy 131 mm, step 2: dx +2 (p10 -11) / dy 131 mm, shift at 1st lift-off +13.0 deg (p10 +11.7; table +13.8)
+  stop: clock stopped 1.87 s after the command (p90 2.54), never 0 of 32
+  standing (before the restart): feet stagger |dx| p50 3 p90 6 mm, tilt wobble std p50 0.13 deg
+  restart: step 1: dx +6 (p10 +0) / dy 132 mm, step 2: dx +3 (p10 -5) / dy 130 mm, shift at 1st lift-off +12.5 deg (p10 +10.1; table +13.8)
+== gate-free
+gait z11_tL (params_0030M.pkl) sim robot vx 0.015 n 48 20s | c_K2ipL settle_gate_u=[]
+  up 100%  walked   4.3 cm  touchdowns 143 (too few for landing stats)
+    shake (up): strongest above 2.5 Hz at 2.9 Hz, 60.9x the 2.5-12 Hz mean; step rate 0.83 Hz
+gait z11_tL (params_0030M.pkl) sim robot vx 0.025 n 48 20s | c_K2ipL settle_gate_u=[]
+  up 100%  walked   8.0 cm  touchdowns 297 (too few for landing stats)
+    shake (up): strongest above 2.5 Hz at 2.9 Hz, 55.7x the 2.5-12 Hz mean; step rate 0.83 Hz
+startstop z11_tL (params_0030M.pkl) vx 0.025 stop 8.0s go 13.0s T 19.0s n 32 settle_gate_u=[]
+  up: after 3 s 32, at the stop command 32, at the restart 32, at the end 32 of 32
+  start: step 1: dx +15 (p10 +9) / dy 134 mm, step 2: dx +3 (p10 -11) / dy 132 mm, shift at 1st lift-off +10.3 deg (p10 +9.2; table +13.8)
+  stop: clock stopped 1.62 s after the command (p90 1.62), never 0 of 32
+  standing (before the restart): feet stagger |dx| p50 3 p90 6 mm, tilt wobble std p50 0.13 deg
+  restart: step 1: dx +6 (p10 -2) / dy 130 mm, step 2: dx +5 (p10 -3) / dy 132 mm, shift at 1st lift-off +11.2 deg (p10 +10.2; table +13.8)

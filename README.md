@@ -8,6 +8,17 @@
 </tr>
 </table>
 
+<table>
+<tr>
+<td valign="top"><img src="assets/photos/onboard_front.jpg" width="180" alt="The robot with its electronics stack, from the front left"></td>
+<td valign="top"><img src="assets/photos/onboard_front_side.jpg" width="180" alt="The robot with its electronics stack, from the front right"></td>
+<td valign="top"><img src="assets/photos/onboard_back.jpg" width="180" alt="The robot from behind: Raspberry Pi above the battery"></td>
+<td valign="top"><img src="assets/photos/onboard_back_side.jpg" width="180" alt="The robot from behind and to the side"></td>
+</tr>
+<tr><td colspan="4"><sub>2026-11-28: untethered, carrying its own battery and computer (a Raspberry Pi) on the hip plate, torso shell
+off. It walks forward with <code>z9_a5m</code> and <code>z9_as5</code>, driven from a phone over Wi-Fi (§19).</sub></td></tr>
+</table>
+
 ### Where this project stands, and the pivot to ankles
 
 The study began with a question: can a leg with **no ankle and no foot** (a slender shin ending in a tip) balance
@@ -37,7 +48,7 @@ Everything the project has learned, from servo modelling to reward weights to ro
 - **The study:** [1. Concept](#1-concept) · [2. Design](#2-design-before-any-training) · [3. Training](#3-training) · [4. Results](#4-results)
 - **Toward the real robot:** [5. P0 printable leg](#5-toward-hardware-the-p0-printable-leg) · [6. Training on the as-built model](#6-training-on-the-as-built-model) · [7. Real steps](#7-walking-with-real-steps-round-4) · [8. Walking on a line](#8-walking-on-a-line-round-5)
 - **Building the body:** [9. Torso](#9-torso-design) · [10. Head](#10-head-design) · [11. Power delivery](#11-power-delivery) · [12. Full-body assembly and load test](#12-full-body-assembly-and-load-test) · [13. IMU](#13-imu) · [18. Internal electronics](#18-internal-electronics)
-- **On the robot:** [14. Sim to real: standing and recovering](#14-sim-to-real-standing-and-recovering-on-the-robot) · [15. Big feet for soft rugs](#15-big-feet-for-soft-rugs) · [16. Walking on the big pads](#16-walking-on-the-big-pads) · [17. Full-body walking](#17-full-body-walking)
+- **On the robot:** [14. Sim to real: standing and recovering](#14-sim-to-real-standing-and-recovering-on-the-robot) · [15. Big feet for soft rugs](#15-big-feet-for-soft-rugs) · [16. Walking on the big pads](#16-walking-on-the-big-pads) · [17. Full-body walking](#17-full-body-walking) · [19. Onboard power and compute](#19-onboard-power-and-compute)
 - **Reference:** [Lessons learned](docs/lessons.md) · [Engineering practices](#engineering-practices) · [Reproduce](#reproduce) · [Repository map](#repository-map) · [Limitations and next steps](#limitations-and-next-steps)
 
 An end-to-end robotics design study:
@@ -1321,6 +1332,8 @@ follows the robot; "lands" marks each scheduled touchdown. k5 lands and settles;
 | **`p1_s13 --act-lpf 0.7`** | 2026-11-16: 2 × 50 s walks, 5 falls in 152 steps; even smoother than l9 (body roll 9° per cycle against 13°, the gate pausing 2.5 % of the time against 4.3 %) but slower: 34 mm strides at 14 mm/s against l9's 42 mm / 17 mm/s |
 | **`p4_gate --vx 0.03 --act-lpf 0.7`** | the most stable, smooth and continuous gait so far. At `--vx 0.015` (2026-11-16): 115 steps without a fall, but the slowest (34 mm strides, 14 mm/s). At `--vx 0.03` (2026-11-17): 42 mm strides at 17 mm/s, 78 steps without a fall |
 | **`z0_y2c --vx 0.02 --act-lpf 0.7`** | 2026-11-18: k5's steps (52 mm strides, 22 mm/s), steadier: 140 steps over 8 trials with 2 falls (k5 3 in 52), walks up to 40 s, less lean and shake. Its reference holds the weight over the standing foot until the swing foot is down. Lands as hard as k5 |
+| **`z9_a5m --vx 0.02 --act-lpf 0.7`** | 2026-11-28, **with the internal electronics stack but without the torso shell (§19)** (~1.15 kg), run from the Pi and the phone app ([hardware/leg_p0/phone_android/README.md](hardware/leg_p0/phone_android/README.md)): 8 trials, 5 ended standing after 23-43 s of walking, 3 falls (mostly on the first steps after a start, or while stopping). Starts and stops on command. Forward only: turning doesn't work on the robot yet ([results/robot31/NOTES.md](results/robot31/NOTES.md)) |
+| **`z9_as5 --vx 0.02 --act-lpf 0.7`** | the same robot (electronics, no torso shell, §19), 2026-11-28: walks forward as well as z9_a5m (39 s, ended standing). z9_a5m with round 27's reward-only anchoring and staggered starts |
 
 **Now: recovering from pushes.** Training standing policies with shoves only made their planted balance firmer: on
 the robot they barely moved while falling. The current approach treats recovery like walking: IK-built recovery
@@ -1394,6 +1407,71 @@ it.
 
 Build notes, screws and wiring are in the [electronics mount README](hardware/electronics_p0/README.md). The CAD and
 the torso check are in [`cad/mount.py`](hardware/electronics_p0/cad/mount.py).
+
+## 19. Onboard power and compute
+
+<table>
+<tr>
+<td valign="top"><img src="assets/photos/onboard_front.jpg" width="200" alt="Front left: servo adapter and IMU in front of the spine"></td>
+<td valign="top"><img src="assets/photos/onboard_front_side.jpg" width="200" alt="Front right: XT60, lever connectors and the cable channel"></td>
+<td valign="top"><img src="assets/photos/onboard_back.jpg" width="200" alt="Back: the Raspberry Pi above the battery"></td>
+<td valign="top"><img src="assets/photos/onboard_back_side.jpg" width="200" alt="Back right: Pi, battery and servo adapter"></td>
+</tr>
+<tr><td colspan="4"><sub>The electronics mount (§18) on the hip plate, without the torso shell. Front: the IMU on the
+base and the servo adapter above it, the battery lead (XT60) and lever connectors in the channel. Back: the battery
+low in its pouch, the Raspberry Pi above it. The servo leads run down to the legs.</sub></td></tr>
+</table>
+
+Until 2026-11-25 the robot walked tethered: a bench supply or an outside battery, and a laptop running the policy over
+two USB cables held slack above it (§17). It now carries everything on the hip plate, in the stack designed in §18:
+
+- **Power:** the 2S 2200 mAh pack, split by lever connectors. The servos run from the 5 V UBEC as before; a buck
+  converter powers the Pi through its GPIO 5 V pins.
+- **Compute:** a Raspberry Pi 3 B+ runs the same runner as the laptop did
+  ([`policy_stand.py`](hardware/leg_p0/software/policy_stand.py)): the policy at 50 Hz, the IMU filter and the safety
+  stops.
+- **Servos:** the Waveshare adapter on the Pi's UART instead of USB.
+- **IMU:** the MPU6500 on the Pi's I2C pins. The filter that ran on the RP2040 board now runs on the Pi.
+- **Control:** over Wi-Fi, by SSH or from a phone. A small server on the Pi
+  ([`robot_server.py`](hardware/leg_p0/software/robot_server.py)) runs the runner for a phone app
+  ([`phone_app/`](hardware/leg_p0/software/phone_app), with an Android wrapper in
+  [`phone_android/`](hardware/leg_p0/phone_android/README.md)): stand up, activate, walk / stop, turn, release. While
+  walking the app repeats the walk command every 0.25 s; if the phone goes quiet the robot stops walking and keeps
+  balancing.
+
+### 19.1 What moving to the Pi changed
+
+- **Timing is not a problem.** The control loop takes 7 ms (p99 9 ms) of its 20 ms tick. A tick runs long (45 ms, one
+  missed cycle) every 3–5 s, never in the second before a fall. The IMU sample is at most 10 ms old.
+- **The servos lag about 100 ms behind their commands** on every joint, the same on the Pi as on the earlier
+  USB-tethered logs. That is the servos' own accelerated moves (modelled in the simulator), not the Pi.
+- **One bus read was too long.** Reading all ten servos in one sync read garbled a mid-chain servo's checksum in
+  about 8 % of reads on the Pi's UART (2.5 % over USB, hidden by retries). Two shorter reads: no failures in 1500.
+
+### 19.2 The body, and the policies that walk on it
+
+With the stack inside the torso shell and the head on, the robot weighed about 1.5 kg, heavy at the top. It tipped
+forward, and `z0_y2c`, the best full-body walker before (§17), took only a few steps between falls. With the shell
+and head off it weighs about 1.15 kg: the legs and pelvis 0.9 kg, the stack 0.25 kg, the centre of mass about 66 mm
+above the hips (the torso-and-head model: ~150 mm).
+
+On this body, the round-29 start / stop policies walk forward. Both were fine-tunes of `z0_y2c` on the 1.2 kg
+torso-and-head model, trained to start and stop on command
+([results/robot29/NOTES.md](results/robot29/NOTES.md)):
+
+| policy | on the robot with the electronics stack, without the torso shell (2026-11-28, phone app, 0.02 m/s) |
+|---|---|
+| **`z9_a5m --vx 0.02 --act-lpf 0.7`** | 8 trials: 5 ended standing after 23–43 s of walking, 3 fell (after 2, 23 and 43 s). Starts and stops on command |
+| **`z9_as5 --vx 0.02 --act-lpf 0.7`** | 1 trial: 39 s of walking, ended standing; as good as `z9_a5m` in the operator's trials. `z9_a5m` plus round 27's reward-only anchoring of the hip pitch and knee and staggered starting stances |
+
+The falls come on the first steps after a start, while stopping, and now and then from a steady walk. In the logs the
+swing knee comes down 0.1–0.2 s late, so the foot lands late and the body rolls toward it.
+
+**Turning doesn't work yet.** The turning policies (`z9_t3`, `z9_t4`) reached a 45° turn in half the trials at best.
+Their in-place steps lift the foot as high as walking steps and swing each hip about 15°. Round 31 retrained forward
+walking and turning on a model of this body (`z11_*`). They were better in simulation, but on the robot `z11_ft` fell
+in all 7 trials ([results/robot31/NOTES.md](results/robot31/NOTES.md)). Next: separate policies for turning, with
+smaller steps.
 
 ## Limitations and next steps
 

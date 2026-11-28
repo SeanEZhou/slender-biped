@@ -325,6 +325,7 @@ class EnvConfig:
     settle_gate_lpf: float = 2.0
     heading_cmd: bool = False          # yaw-rate command = clip(k * heading error) (legged-gym style)
     heading_gain: float = 1.0
+    heading_clip: float = 0.3          # 2026-11-28 round 31: rad/s, the corrective yaw-rate command's limit (slower turns, smaller steps)
     gait_hz: float = 1.6               # clock frequency (full gait cycle)
     phase_when_still: bool = False     # apply gait-phase shaping at zero command too (stepping in place)
     # termination
@@ -863,7 +864,7 @@ class SlenderBipedEnv(Env):
             d_ = c.turn_yaw_scale * state.info["cmd"][2] * t_step
             st_b = st_ref.astype(bool)
             tgt = jp.where(~st_b[0] & st_b[1], 0.5 * d_, jp.where(st_b[0] & ~st_b[1], -0.5 * d_, yaw_o))
-            wz_max = 0.3 if c.heading_cmd else max(abs(c.turn_wz[0]), abs(c.turn_wz[1]))
+            wz_max = c.heading_clip if c.heading_cmd else max(abs(c.turn_wz[0]), abs(c.turn_wz[1]))
             rate = c.turn_yaw_scale * wz_max * t_step / (float(self._swing_frac) / c.gait_hz) * c.ctrl_dt
             yaw_o = yaw_o + jp.clip(tgt - yaw_o, -rate, rate)
             q_ref = q_ref + yaw_o * self._yaw_mask
@@ -1322,7 +1323,7 @@ class SlenderBipedEnv(Env):
             # sampled wz becomes a heading offset; the command the policy sees is the corrective yaw rate
             info["heading"] = jp.where(resample, yaw_now + new_cmd[2] * 2.0, info["heading"])
             err = jp.mod(info["heading"] - yaw_now + jp.pi, 2 * jp.pi) - jp.pi
-            info["cmd"] = info["cmd"].at[2].set(jp.clip(c.heading_gain * err, -0.3, 0.3))
+            info["cmd"] = info["cmd"].at[2].set(jp.clip(c.heading_gain * err, -c.heading_clip, c.heading_clip))
         info["cmd_timer"] = jp.where(resample, self._steps(k_ct, c.cmd_resample_s), info["cmd_timer"])
         if c.start_hold_s:                      # round 25: zero command until the held start ends
             info["cmd"] = jp.where(state.info["pre_t"] + 1 < state.info["hold_n"], jp.zeros(3), info["cmd"])

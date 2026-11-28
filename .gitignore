@@ -325,3 +325,6 @@ robotvid/
 # electronics mount: the torso free-space cache is rebuilt by cad/torso_fit.py; source photos show the room
 hardware/electronics_p0/torso_cache/
 electronics/
+
+# phone photos straight off the camera (full size, with EXIF): only cropped, stripped copies go in assets/photos
+/IMG*.jpg

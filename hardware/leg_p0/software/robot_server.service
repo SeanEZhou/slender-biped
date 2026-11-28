@@ -1,0 +1,19 @@
+# Optional: start the phone app's server when the Pi boots. Replace USER with the Pi's login name (three places).
+#   sudo cp ~/slender-biped/hardware/leg_p0/software/robot_server.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now robot_server
+# Logs: journalctl -u robot_server -f      Stop: sudo systemctl stop robot_server
+# It only listens; nothing moves until STAND UP is pressed in the app.
+[Unit]
+Description=Cinderella phone control server (robot_server.py)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=USER
+WorkingDirectory=/home/USER/slender-biped/hardware/leg_p0/software
+ExecStart=/home/USER/venv-hw/bin/python robot_server.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

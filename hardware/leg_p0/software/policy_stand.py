@@ -1163,6 +1163,10 @@ def cmd_run(a):
               f" deg or |pitch| > {math.degrees(gate_att[1]):.1f} deg (from the attitude when the clock starts)"
               + ("" if env.get("settle_gate_att") else " (not as trained)"))
     gate_held = 0
+    # round 31: the yaw-rate command's limit (training: heading_clip, 0.3 before); --turn-rate overrides
+    head_clip = a.turn_rate if getattr(a, "turn_rate", None) else float(env.get("heading_clip", 0.3) or 0.3)
+    if abs(head_clip - 0.3) > 1e-6:
+        print(f"yaw-rate command limited to {head_clip:.2f} rad/s" + ("" if abs(head_clip - float(env.get("heading_clip", 0.3) or 0.3)) < 1e-6 else " (--turn-rate, not as trained)"))
     if gate_u:
         print("settle gate guard ON: no hold while the body rolls away from centre or a foot is up (--no-gate-guard: as trained)"
               if a.gate_guard else "settle gate guard off (as trained)")
@@ -1283,6 +1287,8 @@ def cmd_run(a):
         a_est = np.zeros(nj)                            # --ready-act: the policy's standing action, smoothed
         phase = 0.0
         walking, vx_goal = False, a.vx                  # round 27: walk state; p / g keys set the goal
+        if a.start_still and walk_state:                # 2026-11-27 (phone app): engage standing; g walks at --vx
+            vx_goal = 0.0
         head_t, turning, vx_resume, yaw_o = 0.0, False, a.vx, 0.0   # round 29: target heading, l / r turn in progress
         yaw_mask = np.array([1.0 if n.endswith("hip_yaw") else 0.0 for n in sv.names])
         anc, anc_w, anc_st = np.zeros(nj), np.zeros(2), np.ones(2, bool)
@@ -1379,7 +1385,7 @@ def cmd_run(a):
                     if walk_state and not walking and not turning and vx_goal == 0.0:
                         head_t = yaw          # standing: as training (a zero command resets the heading), no gyro-drift turns
                     if a.vx or walk_state:
-                        cmd_v[2] = float(np.clip(a.heading_gain * (head_t - yaw), -0.3, 0.3))
+                        cmd_v[2] = float(np.clip(a.heading_gain * (head_t - yaw), -head_clip, head_clip))
                     if turning and abs(head_t - yaw) < math.radians(a.turn_done_deg):
                         turning, vx_goal = False, vx_resume
                         print(f"\n  TURNED at {t_run:.2f} s (heading {math.degrees(yaw):+.0f} deg); goal {vx_goal:.3f} m/s")
@@ -1805,7 +1811,11 @@ def main():
     sp.add_argument("--log", help="CSV path (default stand_<run>_<time>.csv)")
     sp.add_argument("--vx", type=float, default=0.0,
                     help="forward speed command, m/s, for walking / skiing policies (e.g. 0.08); 0 = stand")
+    sp.add_argument("--start-still", action="store_true", help="walk-state runs: engage standing still; g walks at "
+                    "--vx, p stands again (robot_server.py's phone app holds g while Forward is pressed)")
     sp.add_argument("--heading-gain", type=float, default=1.0, help="yaw-rate command per rad of heading error")
+    sp.add_argument("--turn-rate", type=float, default=None, help="rad/s: the yaw-rate command's limit (default the run's "
+                    "heading_clip, else 0.3 as trained; lower = slower turns, smaller steps)")
     sp.add_argument("--turn-deg", type=float, default=45.0, help="round 29: keys l / r turn the target heading by this "
                     "much (walk_state policies); the robot turns in place, then walks on if it was walking")
     sp.add_argument("--turn-done-deg", type=float, default=5.0, help="the turn counts as done within this heading error")

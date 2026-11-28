@@ -1,0 +1,48 @@
+=== imu_tilt_bias=[0.0,-0.07]
+startstop z9_a5m (params_0020M.pkl) vx 0.025 stop 8.0s go 13.0s T 19.0s n 32 model="hw_ank3_b150_m4_10dof" imu_tilt_bias=[0.0,-0.07]
+  up: after 3 s 31, at the stop command 29, at the restart 29, at the end 29 of 32
+  start: step 1: dx +39 (p10 +28) / dy 117 mm, step 2: dx +28 (p10 +15) / dy 113 mm, shift at 1st lift-off +11.5 deg (p10 +10.5; table +13.8)
+  stop: clock stopped 1.64 s after the command (p90 1.70), never 0 of 29
+  standing (before the restart): feet stagger |dx| p50 13 p90 21 mm, tilt wobble std p50 0.09 deg
+  restart: step 1: dx +36 (p10 +28) / dy 116 mm, step 2: dx +25 (p10 +14) / dy 112 mm, shift at 1st lift-off +10.8 deg (p10 +9.5; table +13.8)
+turn z9_t4 vx 0.025 heading 45 deg | walk 0-5 s, turn to 15 s, walk to 22 s | n 32  turn_yaw True
+  left  up  94 /  88 /  88 %  (walk / turn / walk) | turned  45.6 deg (p10  35.5, p90  58.0; asked 45) | then walked 13.4 cm in 5.5 s, heading error at the end  4.3 deg | yaw drift in the first walk  -7.3 deg
+        hip yaw during the turn: p5  -4.5 p95  +9.2 deg
+  right up  88 /  88 /  88 %  (walk / turn / walk) | turned  36.0 deg (p10  14.6, p90  54.9; asked 45) | then walked 12.1 cm in 5.5 s, heading error at the end  4.3 deg | yaw drift in the first walk  -4.4 deg
+        hip yaw during the turn: p5  -3.9 p95  +9.9 deg
+=== imu_tilt_bias=[0.0,0.07]
+startstop z9_a5m (params_0020M.pkl) vx 0.025 stop 8.0s go 13.0s T 19.0s n 32 model="hw_ank3_b150_m4_10dof" imu_tilt_bias=[0.0,0.07]
+  up: after 3 s 31, at the stop command 31, at the restart 31, at the end 31 of 32
+  start: step 1: dx +28 (p10 +22) / dy 112 mm, step 2: dx +23 (p10 +11) / dy 113 mm, shift at 1st lift-off +14.6 deg (p10 +13.3; table +13.8)
+  stop: clock stopped 1.94 s after the command (p90 2.72), never 0 of 31
+  standing (before the restart): feet stagger |dx| p50 12 p90 16 mm, tilt wobble std p50 0.16 deg
+  restart: step 1: dx +24 (p10 +18) / dy 114 mm, step 2: dx +23 (p10 +16) / dy 113 mm, shift at 1st lift-off +12.7 deg (p10 +10.5; table +13.8)
+turn z9_t4 vx 0.025 heading 45 deg | walk 0-5 s, turn to 15 s, walk to 22 s | n 32  turn_yaw True
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  41.7 deg (p10  32.4, p90  49.2; asked 45) | then walked  8.6 cm in 5.5 s, heading error at the end  6.1 deg | yaw drift in the first walk  +1.8 deg
+        hip yaw during the turn: p5  -4.1 p95  +9.1 deg
+  right up  94 /  94 /  94 %  (walk / turn / walk) | turned  40.9 deg (p10  32.5, p90  52.2; asked 45) | then walked  7.4 cm in 5.5 s, heading error at the end  3.2 deg | yaw drift in the first walk  +4.0 deg
+        hip yaw during the turn: p5  -3.8 p95  +8.8 deg
+=== dr_com_x=[0.015,0.015]
+startstop z9_a5m (params_0020M.pkl) vx 0.025 stop 8.0s go 13.0s T 19.0s n 32 model="hw_ank3_b150_m4_10dof" dr_com_x=[0.015,0.015]
+  up: after 3 s 31, at the stop command 31, at the restart 31, at the end 31 of 32
+  start: step 1: dx +28 (p10 +21) / dy 114 mm, step 2: dx +24 (p10 +10) / dy 112 mm, shift at 1st lift-off +12.8 deg (p10 +11.5; table +13.8)
+  stop: clock stopped 1.62 s after the command (p90 1.94), never 0 of 31
+  standing (before the restart): feet stagger |dx| p50 11 p90 14 mm, tilt wobble std p50 0.15 deg
+  restart: step 1: dx +25 (p10 +19) / dy 112 mm, step 2: dx +24 (p10 +12) / dy 111 mm, shift at 1st lift-off +11.8 deg (p10 +10.4; table +13.8)
+turn z9_t4 vx 0.025 heading 45 deg | walk 0-5 s, turn to 15 s, walk to 22 s | n 32  turn_yaw True
+  left  up 100 /  94 /  94 %  (walk / turn / walk) | turned  44.9 deg (p10  32.8, p90  52.6; asked 45) | then walked  9.0 cm in 5.5 s, heading error at the end  5.0 deg | yaw drift in the first walk  +0.3 deg
+        hip yaw during the turn: p5  -4.5 p95  +9.4 deg
+  right up  94 /  94 /  94 %  (walk / turn / walk) | turned  41.2 deg (p10  34.2, p90  46.6; asked 45) | then walked  8.2 cm in 5.5 s, heading error at the end  5.8 deg | yaw drift in the first walk  +0.5 deg
+        hip yaw during the turn: p5  -4.0 p95  +9.2 deg
+=== dr_com_x=[-0.015,-0.015]
+startstop z9_a5m (params_0020M.pkl) vx 0.025 stop 8.0s go 13.0s T 19.0s n 32 model="hw_ank3_b150_m4_10dof" dr_com_x=[-0.015,-0.015]
+  up: after 3 s 29, at the stop command 29, at the restart 29, at the end 29 of 32
+  start: step 1: dx +34 (p10 +27) / dy 116 mm, step 2: dx +25 (p10 +16) / dy 116 mm, shift at 1st lift-off +13.3 deg (p10 +11.5; table +13.8)
+  stop: clock stopped 1.70 s after the command (p90 1.88), never 0 of 29
+  standing (before the restart): feet stagger |dx| p50 11 p90 23 mm, tilt wobble std p50 0.09 deg
+  restart: step 1: dx +37 (p10 +27) / dy 117 mm, step 2: dx +24 (p10 +14) / dy 113 mm, shift at 1st lift-off +11.2 deg (p10 +10.0; table +13.8)
+turn z9_t4 vx 0.025 heading 45 deg | walk 0-5 s, turn to 15 s, walk to 22 s | n 32  turn_yaw True
+  left  up  94 /  94 /  94 %  (walk / turn / walk) | turned  47.1 deg (p10  36.8, p90  57.3; asked 45) | then walked 12.9 cm in 5.5 s, heading error at the end  3.1 deg | yaw drift in the first walk  -5.1 deg
+        hip yaw during the turn: p5  -4.8 p95  +9.2 deg
+  right up  88 /  88 /  88 %  (walk / turn / walk) | turned  40.1 deg (p10  34.9, p90  49.7; asked 45) | then walked 12.1 cm in 5.5 s, heading error at the end  4.0 deg | yaw drift in the first walk  +0.7 deg
+        hip yaw during the turn: p5  -4.4 p95  +9.7 deg

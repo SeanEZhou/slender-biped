@@ -1,0 +1,25 @@
+== z0_y2c on m2
+gait z0_y2c (params_0020M.pkl) sim robot vx 0.02 n 48 20s | c_K2gr settle_gate_u=[] model="hw_ank3_b150_m2_10dof"
+  up  96%  walked  36.4 cm (median of up)  touchdowns 714  |  landing speed p50  278 p90  318 mm/s  jolt after td p50  17.0 p90  22.0  mid-swing   7.2 (deg/s per tick)  clearance p10 23.7 p50 32.9 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 72 % of the time: 0.85 s per step (stretches p50 0.88 s); a step every 1.18 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 13.1 p50 16.9 deg; peak in the swing p50 29.2 (lift-off / peak 58%)
+  falls 2: tilt past 10 deg at t p50 7.2 s
+    left     1: gait phase u 0.81 | feet: L up 1
+    right    1: gait phase u 0.25 | feet: both down 1
+    shake (up): strongest above 2.5 Hz at 2.9 Hz, 15.5x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 3.4 Hz, 5.5x the 2.5-12 Hz mean; step rate 0.83 Hz
+== z0_y2c on m3
+gait z0_y2c (params_0020M.pkl) sim robot vx 0.02 n 48 20s | c_K2gr settle_gate_u=[] model="hw_ank3_b150_m3_10dof"
+  up  44%  walked  38.6 cm (median of up)  touchdowns 430  |  landing speed p50  262 p90  302 mm/s  jolt after td p50  13.8 p90  18.9  mid-swing   6.2 (deg/s per tick)  clearance p10 25.1 p50 33.5 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 71 % of the time: 0.84 s per step (stretches p50 0.88 s); a step every 1.19 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 14.5 p50 18.7 deg; peak in the swing p50 31.0 (lift-off / peak 60%)
+  falls 27: tilt past 10 deg at t p50 5.6 s
+    left     5: gait phase u 0.15 0.43 0.45 0.52 0.69 | feet: R up 4, both down 1
+    right   13: gait phase u 0.00 0.33 0.33 0.33 0.34 0.34 0.34 0.35 0.83 0.84 0.92 0.93 0.95 | feet: L up 6, R up 7
+    forward  4: gait phase u 0.04 0.41 0.44 0.46 | feet: R up 2, both down 2
+    back     5: gait phase u 0.02 0.42 0.50 0.57 0.90 | feet: both down 5
+    roll p2p per cycle, the 4 cycles before the tilt (median): 12.6 12.6 11.7 16.2 deg
+    shake (up): strongest above 2.5 Hz at 2.9 Hz, 18.8x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 2.6 Hz, 5.0x the 2.5-12 Hz mean; step rate 0.83 Hz

@@ -1,0 +1,15 @@
+turn z11_fMt vx 0.025 heading 45 deg | walk 0-5 s, turn to 15 s, walk to 22 s | n 32  turn_yaw True
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  26.9 deg (p10   3.1, p90  36.8; asked 45) | then walked  2.3 cm in 5.5 s, heading error at the end  6.2 deg | yaw drift in the first walk  +0.7 deg
+        hip yaw during the turn: p5  -4.2 p95 +10.4 deg
+  right up 100 / 100 / 100 %  (walk / turn / walk) | turned  21.2 deg (p10   2.0, p90  37.5; asked 45) | then walked  2.4 cm in 5.5 s, heading error at the end 10.7 deg | yaw drift in the first walk  +1.7 deg
+        hip yaw during the turn: p5  -3.6 p95 +10.5 deg
+turn z11_fMt vx 0.025 heading 90 deg | walk 0-5 s, turn to 15 s, walk to 22 s | n 32  turn_yaw True
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  27.5 deg (p10   0.9, p90  37.1; asked 90) | then walked  2.5 cm in 5.5 s, heading error at the end 42.1 deg | yaw drift in the first walk  +0.5 deg
+        hip yaw during the turn: p5  -4.3 p95 +10.5 deg
+  right up 100 / 100 / 100 %  (walk / turn / walk) | turned  20.6 deg (p10   1.8, p90  36.2; asked 90) | then walked  3.1 cm in 5.5 s, heading error at the end 58.0 deg | yaw drift in the first walk  +2.1 deg
+        hip yaw during the turn: p5  -3.6 p95 +10.5 deg
+turn z11_fMt vx 0.025 heading 45 deg | walk 0-5 s, turn to 15 s, walk to 22 s | n 32  turn_yaw True
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  21.4 deg (p10  -3.8, p90  40.2; asked 45) | then walked  3.4 cm in 5.5 s, heading error at the end 14.0 deg | yaw drift in the first walk  +3.4 deg
+        hip yaw during the turn: p5  -3.2 p95 +10.0 deg
+  right up 100 / 100 / 100 %  (walk / turn / walk) | turned  12.5 deg (p10  -4.0, p90  33.8; asked 45) | then walked  2.8 cm in 5.5 s, heading error at the end 30.0 deg | yaw drift in the first walk  +2.5 deg
+        hip yaw during the turn: p5  -2.3 p95 +10.1 deg

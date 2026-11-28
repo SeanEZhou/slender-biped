@@ -1,0 +1,61 @@
+== gated
+gait z11_t (params_0030M.pkl) sim robot vx 0.015 n 48 20s | c_K2ip
+  up  98%  walked  26.5 cm (median of up)  touchdowns 656  |  landing speed p50  270 p90  298 mm/s  jolt after td p50  31.1 p90  37.0  mid-swing   8.6 (deg/s per tick)  clearance p10 17.4 p50 22.2 mm
+  gate holding (clock stopped) 7.8 % of the walking time
+  both feet down 78 % of the time: 1.01 s per step (stretches p50 0.94 s); a step every 1.29 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 20.5 p50 24.8 deg; peak in the swing p50 31.4 (lift-off / peak 79%)
+  falls 1: tilt past 10 deg at t p50 1.2 s
+    right    1: gait phase u 0.70 | feet: L up 1
+    shake (up): strongest above 2.5 Hz at 4.6 Hz, 11.2x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 2.6 Hz, 3.7x the 2.5-12 Hz mean; step rate 0.83 Hz
+gait z11_t (params_0030M.pkl) sim robot vx 0.025 n 48 20s | c_K2ip
+  up  98%  walked  29.2 cm (median of up)  touchdowns 656  |  landing speed p50  273 p90  311 mm/s  jolt after td p50  31.5 p90  38.9  mid-swing  11.1 (deg/s per tick)  clearance p10 16.2 p50 21.4 mm
+  gate holding (clock stopped) 7.3 % of the walking time
+  both feet down 79 % of the time: 1.02 s per step (stretches p50 0.94 s); a step every 1.29 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 19.3 p50 22.8 deg; peak in the swing p50 31.3 (lift-off / peak 73%)
+  falls 1: tilt past 10 deg at t p50 0.8 s
+    right    1: gait phase u 0.70 | feet: L up 1
+    shake (up): strongest above 2.5 Hz at 4.6 Hz, 14.4x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 2.6 Hz, 3.7x the 2.5-12 Hz mean; step rate 0.83 Hz
+gait z11_t (params_0030M.pkl) sim loose vx 0.02 n 48 20s | c_K2ip
+  up  42%  walked  31.0 cm (median of up)  touchdowns 349  |  landing speed p50  289 p90  321 mm/s  jolt after td p50  33.0 p90  40.7  mid-swing   8.5 (deg/s per tick)  clearance p10 18.8 p50 25.4 mm
+  gate holding (clock stopped) 8.4 % of the walking time
+  both feet down 76 % of the time: 1.01 s per step (stretches p50 0.96 s); a step every 1.33 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 22.6 p50 27.3 deg; peak in the swing p50 31.6 (lift-off / peak 86%)
+startstop z11_t (params_0030M.pkl) vx 0.025 stop 8.0s go 13.0s T 19.0s n 32 
+  up: after 3 s 31, at the stop command 31, at the restart 31, at the end 31 of 32
+  start: step 1: dx +28 (p10 +21) / dy 130 mm, step 2: dx +21 (p10 +7) / dy 124 mm, shift at 1st lift-off +15.6 deg (p10 +14.0; table +13.8)
+  stop: clock stopped 1.84 s after the command (p90 2.14), never 0 of 31
+  standing (before the restart): feet stagger |dx| p50 11 p90 14 mm, tilt wobble std p50 0.11 deg
+  restart: step 1: dx +21 (p10 +15) / dy 125 mm, step 2: dx +22 (p10 +17) / dy 127 mm, shift at 1st lift-off +13.2 deg (p10 +11.1; table +13.8)
+startstop z11_t (params_0030M.pkl) vx 0.025 stop 8.0s go 13.0s T 19.0s n 32 dr_speed=[0.6,0.8] prof_acc=[15.0,40.0,40.0]
+  up: after 3 s 31, at the stop command 30, at the restart 30, at the end 30 of 32
+  start: step 1: dx +24 (p10 +2) / dy 131 mm, step 2: dx +18 (p10 -15) / dy 126 mm, shift at 1st lift-off +15.7 deg (p10 +13.8; table +13.8)
+  stop: clock stopped 1.80 s after the command (p90 2.39), never 0 of 30
+  standing (before the restart): feet stagger |dx| p50 9 p90 18 mm, tilt wobble std p50 0.13 deg
+  restart: step 1: dx +19 (p10 -2) / dy 128 mm, step 2: dx +18 (p10 -6) / dy 128 mm, shift at 1st lift-off +12.3 deg (p10 +10.1; table +13.8)
+== gate-free
+gait z11_t (params_0030M.pkl) sim robot vx 0.015 n 48 20s | c_K2ip settle_gate_u=[]
+  up  98%  walked  26.9 cm (median of up)  touchdowns 705  |  landing speed p50  265 p90  289 mm/s  jolt after td p50  31.4 p90  36.9  mid-swing  12.0 (deg/s per tick)  clearance p10 16.1 p50 20.7 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 78 % of the time: 0.93 s per step (stretches p50 0.94 s); a step every 1.20 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 20.8 p50 23.6 deg; peak in the swing p50 31.1 (lift-off / peak 76%)
+  falls 1: tilt past 10 deg at t p50 0.0 s
+    left     1: gait phase u 0.50 | feet: both down 1
+    shake (up): strongest above 2.5 Hz at 4.6 Hz, 24.2x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 2.6 Hz, 5.2x the 2.5-12 Hz mean; step rate 0.83 Hz
+gait z11_t (params_0030M.pkl) sim robot vx 0.025 n 48 20s | c_K2ip settle_gate_u=[]
+  up  98%  walked  29.0 cm (median of up)  touchdowns 705  |  landing speed p50  270 p90  309 mm/s  jolt after td p50  32.2 p90  38.4  mid-swing  14.1 (deg/s per tick)  clearance p10 15.0 p50 20.5 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 78 % of the time: 0.94 s per step (stretches p50 0.94 s); a step every 1.20 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 18.8 p50 21.9 deg; peak in the swing p50 31.2 (lift-off / peak 70%)
+  falls 1: tilt past 10 deg at t p50 0.0 s
+    left     1: gait phase u 0.50 | feet: both down 1
+    shake (up): strongest above 2.5 Hz at 4.6 Hz, 24.0x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 3.1 Hz, 5.1x the 2.5-12 Hz mean; step rate 0.83 Hz
+startstop z11_t (params_0030M.pkl) vx 0.025 stop 8.0s go 13.0s T 19.0s n 32 settle_gate_u=[]
+  up: after 3 s 31, at the stop command 31, at the restart 31, at the end 31 of 32
+  start: step 1: dx +27 (p10 +20) / dy 132 mm, step 2: dx +19 (p10 +7) / dy 123 mm, shift at 1st lift-off +12.4 deg (p10 +10.6; table +13.8)
+  stop: clock stopped 1.62 s after the command (p90 1.62), never 0 of 31
+  standing (before the restart): feet stagger |dx| p50 9 p90 12 mm, tilt wobble std p50 0.12 deg
+  restart: step 1: dx +20 (p10 +14) / dy 126 mm, step 2: dx +21 (p10 +10) / dy 125 mm, shift at 1st lift-off +12.5 deg (p10 +10.7; table +13.8)

@@ -1,0 +1,38 @@
+plugins {
+    id "com.android.application"
+}
+
+// The interface is the same page the robot serves (hardware/leg_p0/software/phone_app): copied into the app at build time
+def webDir = file("../../software/phone_app")
+def webOut = layout.buildDirectory.dir("generated/webassets")
+def copyWeb = tasks.register("copyWebAssets", Sync) {
+    from(webDir) { include "*.html", "*.png", "*.ttf", "*.webmanifest", "OFL-*.txt" }
+    into webOut
+}
+
+android {
+    namespace "com.slenderbiped.cinderella"
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.slenderbiped.cinderella"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    sourceSets {
+        main { assets.srcDirs += [webOut.get().asFile] }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug      // personal sideload: the debug key is fine
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named("preBuild") { dependsOn copyWeb }
