@@ -37,12 +37,56 @@ SLOPED_SEAMS = (SEAMS[2],)                 # steep upper chest: the sleeve follo
 PILOT_DEPTH = 6.5
 M3_CLEAR, M3_PILOT = 3.4, 2.9              # pilot: M3 self-tapping into print, set by the thread test
 NECK_SCREWS, NECK_PAD = (180, 75, -75), 4.0   # deg, 0 = front; pad depth from the outside, keeps the neck bore open
-NUT_AF, NUT_H = 5.7, 2.6                   # params.yaml fit.m3_nut_*
 PLATE = dict(x0=-42.0, x1=34.0, y=60.0, z0=25.7, z1=Z0)
-PLATE_HOLES = (-30.0, 0.0, 22.0), (-7.0, 7.0)   # biped.part_pelvis_biped
-EAR_T, FLOOR_T = 4.0, 3.0
 SPLIT_X = -4.0
-PANEL_GAP = 0.2            # ear under the plate, tongue over the rear floor
+PANEL_GAP = 0.2            # panel top edge under T03, tongue over the rear floor
+# 2026-11-26, removable shell. The electronics stack bolts straight to the plate's middle holes and is tested exposed.
+# T03 has no floor: it slides down over the stack (T04-T06 with it or after it) and is held by 4 x M3x12 up through
+# the plate's SHELL_HOLES (biped.py) into bosses inside its wall. Each hip panel hangs from T03 by a tab: a piece of
+# T03's own skin at the front / rear centre, so the outside stays flush, fixed by one M3x8 from outside into a pad
+# inside T03. The panels no longer touch the plate (no ears).
+BOSS_R, BOSS_H, BOSS_CAP = 4.0, 10.0, 1.5  # T03's bosses on the plate: radius round the hole, height, closed top
+TAB_W, TAB_H = 14.0, 12.0                  # panel tab, cut from T03's wall at y = 0
+TAB_FIT = 0.2                              # gap round the tab
+TAB_PAD_T = 7.5                            # T03's pad behind the tab (M3x8: 2.4 tab + 5.6 into the pad)
+# Variant T03_pelvis_ring_switch (its own file; T03_pelvis_ring is unchanged): a round hole in the back for a panel-mount
+# power switch, square to the wall at y = 0. Inside, the wall is clear from the tab pad (zp 16) to the waist boss
+# (zp 65.5). The wall leans back going up and the battery strap is behind it higher up, so the hole sits low: at
+# zp 30 there's 26 mm free behind the wall at the hole's edge, 25 mm at r 14 (at zp 40 only 17 / 16 mm).
+SWITCH_D, SWITCH_ZP = 21.0, 30.0
+# Variant T04_midriff_scaffold (its own file; T04_midriff is unchanged): T04 opened up to three spars between a bottom
+# band (over T03's sleeve, with its three screws) and a top band (under the T05 seam, with its sleeve and bosses), for
+# reaching the electronics and plugging in the Pi's micro-USB. That plug enters the Pi's power edge at zp ~110.6 (10.6 mm
+# up from the Pi's SD end at zp 100), at the robot's right, ~17 mm inside the wall, so a straight plug sticks out
+# through it: the top band starts above it. Spars at 180 (over the rear screw) and +-60 deg, leaving the plug (~ -94 deg)
+# mid-window. The windows are drawn on a cylinder of radius SCAF_RN about (SCAF_CX, 0), so a width given here is true
+# at the sides and a little less at the back, where the waist is smaller. The back spar is widened both ways, the side
+# spars only toward the front: their back edges stay put, clear of the plug and the bare seam bosses at +-75.
+SCAF_SPARS = ((180.0, 12.0, 12.0), (60.0, 17.0, 7.0), (-60.0, 7.0, 17.0))   # (deg, 0 = front; width on the lower-angle
+SCAF_FILLET = 6.0                                                           # side, on the higher-angle side, mm at SCAF_RN)
+SCAF_Z0, SCAF_Z1 = 84.0, 117.5             # window from 3 mm above T03's sleeve to 2.5 mm under the T05 seam (zp)
+# The seam bosses at +-75 are left bare, cut flush with the band's lower edge: their pilots are 2.5-5.5 mm above
+# the seam, and what hangs lower is only the 45 deg underside that lets the full T04 print without support.
+# Over the plug the top band's wall and its inward step to the sleeve (zp 116-120) come within 0.25 mm of the plug's
+# top, so a notch takes that part of the band up to the seam: above the plug only T05 is left, 3.5 mm up.
+SCAF_NOTCH, SCAF_NOTCH_W = -98.0, 21.0     # deg, mm at SCAF_RN
+SCAF_RN, SCAF_CX = 43.0, 2.4
+USB_PLUG = (-5.5, 2.5, -27.0, -70.0, 104.5, 116.5)    # x0, x1, y0 (Pi edge), y1, zp0, zp1: straight micro-USB plug + strain relief
+# Variants T05_chest_scaffold and T06_shoulders_scaffold (own files; T05 / T06 unchanged): a front and a back window
+# in each, between the arm openings, for the cables in the stack's front channel and the Pi at the back. Windows are
+# (deg0, deg1, zp0, zp1), 0 = front, drawn like T04's on a cylinder of radius *_RN about (*_CX, 0). T05: from 3 mm above
+# T04's sleeve (zp 128) to below the T06 seam's bosses (lowest zp 153.8 at +-40, 158 at +-140); the arm openings
+# (70-125 deg at zp 164, 91-106 at zp 142) keep a pillar of wall at least 10 deg wide in front and behind. T06: from
+# 3 mm above T05's sleeve (zp 173), arm openings 57-117 deg. The front window runs up the chest slope to where the
+# neck tube starts (zp ~207; the tube is r 15 by zp 210), so the battery lead's XT60, which sits at the front, can come
+# out and be pulled apart outside the shell. It is a trapezoid as seen from the front (SHOULDER_FRONT: zp0, zp1, half
+# width at zp0 and at zp1, mm), cut straight back along x from x = SHOULDER_FRONT_X0, so its sides look straight.
+# The back window stops 10 mm lower (zp 197) to keep the back of the neck tied in, since the head hangs on it.
+CHEST_WINDOWS = ((-60.0, 60.0, 131.0, 151.0), (135.0, 225.0, 131.0, 155.0))
+CHEST_RN, CHEST_CX = 47.0, 1.5
+SHOULDER_WINDOWS = ((140.0, 220.0, 176.0, 197.0),)
+SHOULDER_FRONT, SHOULDER_FRONT_X0 = (176.0, 207.0, 23.0, 8.0), -6.0
+SHOULDER_RN, SHOULDER_CX = 38.0, -11.0
 DENSITY = 1.24e-3          # g/mm3, PLA/PETG; thin walls print effectively solid
 BED = 256.0
 ENGINE = "manifold"
@@ -204,10 +248,137 @@ def seam_parts(zs):
     return union(sleeve, *[inter(b, keep) for b in bosses]), cut_l, cut_u
 
 
-def hex_prism(x, y, z0, h):
-    p = trimesh.creation.cylinder(radius=NUT_AF / 2 / np.cos(np.pi / 6), height=h, sections=6)
-    p.apply_translation((x, y, z0 + h / 2))
-    return p
+def wall_point(z, side, inset=0.0):
+    """Point on the shell at y = 0, height z, front (side +1) or rear (-1), and the outward normal there."""
+    p = ring(z, inset)
+    q = p[np.sign(p[:, 0] - SPLIT_X) == side]
+    x = float(q[np.argmin(np.abs(q[:, 1])), 0])
+    return np.array([x, 0.0, z]), np.array([float(side), 0.0, 0.0])     # the shell is symmetric: square to x at y = 0
+
+
+def shell_bosses():
+    """T03's bosses on the plate's SHELL_HOLES, each joined to the wall. Returns (bosses, pilots)."""
+    import biped
+    inner_ok = sh.solid(sh.BODY, inset=WALL - 0.5)          # overlaps the wall, never reaches the outside
+    bosses, pilots = [], []
+    for x, y in biped.SHELL_HOLES:
+        out = 1.0 if x > 0 else -1.0
+        bridge = box(min(x, x + out * 80), max(x, x + out * 80), y - BOSS_R, y + BOSS_R, Z0, Z0 + BOSS_H)
+        bosses.append(inter(union(rod((x, y, Z0), (0, 0, 1), BOSS_R, BOSS_H), bridge), inner_ok))
+        pilots.append(rod((x, y, Z0 - 1), (0, 0, 1), M3_PILOT / 2, BOSS_H - BOSS_CAP + 1))
+    return bosses, pilots
+
+
+def tab_parts(skin):
+    """Panel tabs at y = 0, front and rear: {side: (tab, window, pad, tab_hole, pad_pilot)}. The tab is T03's skin
+    inside the window, the window is cut from T03 with TAB_FIT all round (the inner side too), and the pad behind it
+    holds the screw's pilot."""
+    gap_in = sh.solid(sh.BODY, inset=WALL + TAB_FIT)
+    outside_in = diff(box(-200, 200, -200, 200, Z0 - 5, Z0 + TAB_H + 10), gap_in)
+    pad_ring = diff(sh.solid(sh.BODY, inset=WALL - 0.5), sh.solid(sh.BODY, inset=WALL + TAB_FIT + TAB_PAD_T))
+    out = {}
+    for side in (1, -1):
+        xs = (20, 80) if side > 0 else (-80, -20)
+        tab = inter(skin, box(*xs, -TAB_W / 2, TAB_W / 2, Z0 - PANEL_GAP, Z0 + TAB_H))
+        window = inter(outside_in, box(*xs, -TAB_W / 2 - TAB_FIT, TAB_W / 2 + TAB_FIT, Z0 - 1, Z0 + TAB_H + TAB_FIT))
+        pad = diff(inter(pad_ring, box(*xs, -TAB_W / 2 - 4, TAB_W / 2 + 4, Z0, Z0 + TAB_H + 4)), window)
+        p, n = wall_point(Z0 + TAB_H / 2, side)
+        pi, _ = wall_point(Z0 + TAB_H / 2, side, WALL + TAB_FIT)
+        hole = rod(p + n, -n, M3_CLEAR / 2, WALL + 2)
+        pilot = rod(pi + n * 0.5, -n, M3_PILOT / 2, PILOT_DEPTH + 0.5)
+        out[side] = (tab, window, pad, hole, pilot)
+    return out
+
+
+def switch_variant(t03):
+    """T03 with the switch hole through the rear wall, on the wall's normal (it leans back ~22 deg there)."""
+    z = Z0 + SWITCH_ZP
+    p, _ = wall_point(z, -1)
+    n = surface_normal(z, np.pi, float(np.mean(ring(z, 0.0)[:, 0])))
+    return diff(t03, rod(p + n * 3.0, -n, SWITCH_D / 2, WALL + 6.0))
+
+
+def window_cutter(windows, rn, cx, notches=()):
+    """Scaffold windows as one solid. Each window (deg0, deg1, zp0, zp1), deg0 < deg1 (0 = front, may run past 180), or
+    a polygon [(deg, zp), ...] counter-clockwise, is drawn in 2D as (arc length at radius rn, z) with SCAF_FILLET corners (the frame's fillets); a notch (deg, width mm,
+    zp0, zp1) widens a window it falls in up to zp1, with 3 mm fillets where it leaves the window. Then everything is
+    wrapped onto radii 8..90 mm about (cx, 0)."""
+    import manifold3d as m3
+    shapes = []
+    for win in windows:
+        if np.ndim(win) == 1:
+            d0, d1, zp0, zp1 = win
+            win = [(d0, zp0), (d1, zp0), (d1, zp1), (d0, zp1)]
+        pts = np.array([(np.radians(d) * rn, Z0 + zp) for d, zp in win])
+        (u0, z0), (u1, z1) = pts.min(axis=0), pts.max(axis=0)
+        w = m3.CrossSection([pts], m3.FillRule.Positive)
+        w = w.offset(-SCAF_FILLET, m3.JoinType.Round, circular_segments=48).offset(SCAF_FILLET, m3.JoinType.Round, circular_segments=48)
+        top = z1
+        for nd, nw, nz0, nz1 in notches:
+            for nu in np.radians(nd) * rn + np.array((-2, 0, 2)) * np.pi * rn:
+                if u0 < nu < u1:
+                    w = w + m3.CrossSection.square((nw, nz1 - nz0 + 6.0)).translate((nu - nw / 2, Z0 + nz0))
+                    top = max(top, Z0 + nz1)
+        w = w.offset(3.0, m3.JoinType.Round, circular_segments=48).offset(-3.0, m3.JoinType.Round, circular_segments=48)
+        shapes.append(w ^ m3.CrossSection.square((u1 - u0 + 2, top - z0)).translate((u0 - 1, z0)))
+    solid = m3.Manifold.extrude(m3.CrossSection.batch_boolean(shapes, m3.OpType.Add), 1.0).refine_to_length(1.5)
+
+    def wrap(p):
+        u, z, w = p[:, 0], p[:, 1], p[:, 2]
+        r, ph = 8.0 + 82.0 * w, u / rn
+        return np.stack([cx + r * np.cos(ph), r * np.sin(ph), z], 1)
+
+    mf = solid.warp_batch(wrap).to_mesh()
+    m = trimesh.Trimesh(np.asarray(mf.vert_properties)[:, :3], np.asarray(mf.tri_verts), process=True)
+    if m.volume < 0:
+        m.invert()
+    return m
+
+
+def scaffold_variant(t04):
+    """T04_midriff_scaffold: the windows between the SCAF_SPARS, with the notch over the plug."""
+    spars = sorted((d % 360, lo, hi) for d, lo, hi in SCAF_SPARS)
+    k = 180 / np.pi / SCAF_RN                                   # mm at SCAF_RN -> deg
+    windows = [(a + a_hi * k, b - b_lo * k, SCAF_Z0, SCAF_Z1)
+               for (a, _, a_hi), (b, b_lo, _) in zip(spars, spars[1:] + [(spars[0][0] + 360, *spars[0][1:])])]
+    notch = (SCAF_NOTCH, SCAF_NOTCH_W, SCAF_Z1 - 6.0, SEAMS[1] - Z0)
+    return diff(t04, window_cutter(windows, SCAF_RN, SCAF_CX, [notch]))
+
+
+def chest_scaffold(t05):
+    """T05_chest_scaffold: CHEST_WINDOWS (see the constants)."""
+    return diff(t05, window_cutter(CHEST_WINDOWS, CHEST_RN, CHEST_CX))
+
+
+def shoulders_scaffold(t06):
+    """T06_shoulders_scaffold: SHOULDER_WINDOWS and the SHOULDER_FRONT trapezoid (see the constants)."""
+    import manifold3d as m3
+    zp0, zp1, h0, h1 = SHOULDER_FRONT
+    tz = m3.CrossSection([[(-h0, Z0 + zp0), (h0, Z0 + zp0), (h1, Z0 + zp1), (-h1, Z0 + zp1)]], m3.FillRule.Positive)
+    tz = tz.offset(-4.0, m3.JoinType.Round, circular_segments=48).offset(4.0, m3.JoinType.Round, circular_segments=48)
+    mf = m3.Manifold.extrude(tz, 120.0).to_mesh()                # 2D (y, z), extruded along +x from SHOULDER_FRONT_X0
+    y, z, x = np.asarray(mf.vert_properties)[:, :3].T
+    front = trimesh.Trimesh(np.stack([SHOULDER_FRONT_X0 + x, y, z], 1), np.asarray(mf.tri_verts), process=True)
+    if front.volume < 0:
+        front.invert()
+    return diff(t06, window_cutter(SHOULDER_WINDOWS, SHOULDER_RN, SHOULDER_CX), front)
+
+
+def plug_room(shell):
+    """Free space round the USB_PLUG box in the shell (mm, 0.25 steps, up to 30): up, down, rearward, forward."""
+    x0, x1, y0, y1, z0, z1 = USB_PLUG
+
+    def free(**g):
+        b = box(x0 - g.get("xm", 0), x1 + g.get("xp", 0), y1, y0, Z0 + z0 - g.get("zm", 0), Z0 + z1 + g.get("zp", 0))
+        return inter(shell, b).volume < 0.01
+
+    out = {}
+    for k, name in (("zp", "up"), ("zm", "down"), ("xm", "rearward"), ("xp", "forward")):
+        v = 0.0
+        while v < 30 and free(**{k: v + 0.25}):
+            v += 0.25
+        out[name] = v if free() else -1.0
+    return out
 
 
 def build():
@@ -224,6 +395,7 @@ def build():
     for zs in SEAMS:
         add[zs], cuts_low[zs], cuts_up[zs] = seam_parts(zs)
     arms = [rod((ARM_X, s * 20.0, ARM_Z), (0, s, 0), ARM_R, 100.0) for s in (1, -1)]
+    tabs = tab_parts(skin)
 
     parts = {}
     names = ("T03_pelvis_ring", "T04_midriff", "T05_chest", "T06_shoulders")
@@ -238,39 +410,30 @@ def build():
         if i == 3:                                              # neck: same 8 mm overlap and M3x6, for a head fitted over it
             pads, pilots = neck_parts(z1, outer)
             p = diff(union(p, *pads), *pilots)
-        if i == 0:                                              # floor on the plate, bolted through its M3 holes
-            fl = inter(box(-60, 60, -16, 16, Z0, Z0 + FLOOR_T), outer)
-            holes = [rod((x, y, Z0 - 1), (0, 0, 1), M3_CLEAR / 2, FLOOR_T + 2) for x in PLATE_HOLES[0] for y in PLATE_HOLES[1]]
-            p = union(p, diff(fl, *holes))
+        if i == 0:                                              # no floor: bosses on the plate, windows for the panel tabs
+            bosses, pilots = shell_bosses()
+            p = diff(p, *[w for _, w, _, _, _ in tabs.values()])
+            p = union(p, *bosses, *[pad for _, _, pad, _, _ in tabs.values()])
+            p = diff(p, *pilots, *[pl for _, _, _, _, pl in tabs.values()])
         p = diff(p, *arms)
         parts[name] = p
 
     plate = box(PLATE["x0"] - 0.3, PLATE["x1"] + 0.3, -PLATE["y"] - 0.3, PLATE["y"] + 0.3, PLATE["z0"], PLATE["z1"] + 1)
-    low = diff(inter(skin, box(-200, 200, -200, 200, -100, Z0)), plate)
+    low = diff(inter(skin, box(-200, 200, -200, 200, -100, Z0 - PANEL_GAP)), plate)
     front = inter(low, box(SPLIT_X, 200, -200, 200, -100, 100))
     rear = inter(low, box(-200, SPLIT_X, -200, 200, -100, 100))
-    z_e0 = PLATE["z0"] - EAR_T
-    ear_f = inter(box(14, 60, -14, 14, z_e0, PLATE["z0"] - PANEL_GAP), outer)
-    ear_r = inter(box(-70, -22, -14, 14, z_e0, PLATE["z0"] - PANEL_GAP), outer)
-    for x in PLATE_HOLES[0]:
-        tgt = 1 if x > 10 else (-1 if x < -10 else 0)
-        if tgt:
-            for y in PLATE_HOLES[1]:
-                h = [rod((x, y, z_e0 - 1), (0, 0, 1), M3_CLEAR / 2, EAR_T + 2), hex_prism(x, y, z_e0 - 0.01, NUT_H)]
-                if tgt > 0:
-                    ear_f = diff(ear_f, *h)
-                else:
-                    ear_r = diff(ear_r, *h)
     # crotch lap: a tongue on the front panel over the rear panel's floor, one screw from below
     f0 = bottom + WALL
     tongue = union(box(-4.01, 2, -6, 6, f0 - 0.01, f0 + 5), box(-16, -4, -6, 6, f0 + PANEL_GAP, f0 + 5))
     tongue = diff(inter(tongue, outer), rod((-10, 0, f0), (0, 0, 1), M3_PILOT / 2, 4.5))
-    parts["T01_hip_front"] = union(front, ear_f, tongue)
-    parts["T02_hip_rear"] = diff(union(rear, ear_r), rod((-10, 0, bottom - 1), (0, 0, 1), M3_CLEAR / 2, WALL + 2))
+    tab_f, _, _, hole_f, _ = tabs[1]
+    tab_r, _, _, hole_r, _ = tabs[-1]
+    parts["T01_hip_front"] = diff(union(front, tab_f, tongue), hole_f)
+    parts["T02_hip_rear"] = diff(union(rear, tab_r), rod((-10, 0, bottom - 1), (0, 0, 1), M3_CLEAR / 2, WALL + 2), hole_r)
     return parts
 
 
-FLIP = {"T01_hip_front", "T02_hip_rear"}     # hip panels print top face down, narrowing upward
+FLIP = set()     # 2026-11-26: the hip panels print upright (crotch floor down) now that the ears are gone and the tabs rise above the top edge
 
 
 def bed_pose(name, m):
@@ -336,13 +499,15 @@ def check(parts, legs_dir):
 
 
 def slide_check(parts, legs_dir):
-    """Hip panels slide in along X with the legs on: test every 4 mm along the path, stance pose, both legs."""
+    """Hip panels slide in along X with the legs on and T03 already screwed down (their tabs enter its windows): test
+    every 1 mm over the last 12 mm and every 4 mm before that, stance pose, both legs."""
     fixed = [(f.stem, trimesh.load(f)) for f in sorted(Path(legs_dir).glob("stance_*.stl"))]
+    fixed.append(("T03_pelvis_ring", parts["T03_pelvis_ring"]))
     hits = []
     for name, sign in (("T01_hip_front", 1), ("T02_hip_rear", -1)):
         lo = parts[name].bounds[0][2] - 1
         near = [(n, m) for n, m in fixed if m.bounds[1][2] > lo]
-        for dx in np.arange(4.0, 84.0, 4.0):
+        for dx in np.concatenate([np.arange(0.5, 12.0, 1.0), np.arange(12.0, 84.0, 4.0)]):
             t = parts[name].copy()
             t.apply_translation((sign * dx, 0, 0))
             for n, m in near:
@@ -381,7 +546,7 @@ def render(parts, legs_dir):
                     o = [spread * v * 0.001 for v in ex[n]]
                     g += f'<geom type="mesh" mesh="{n}" pos="{o[0]} {o[1]} {o[2]}" rgba="{s} {s} {s} 1"/>'
                 xml = f"""<mujoco><compiler angle="degree"/>
-<visual><global offwidth="1600" offheight="1200"/><headlight ambient=".42 .42 .42" diffuse=".5 .5 .5" specular=".1 .1 .1"/></visual>
+<visual><!-- MuJoCo 4: an orthographic fovy is an angle scaled by the distance: 0.92 m tall at 2 m --><global offwidth="1600" offheight="1200" orthographic="true" fovy="25.9"/><headlight ambient=".42 .42 .42" diffuse=".5 .5 .5" specular=".1 .1 .1"/></visual>
 <asset><texture type="skybox" builtin="flat" rgb1=".5 .52 .55" rgb2=".5 .52 .55" width="8" height="8"/>{"".join(asset)}</asset>
 <default><geom contype="0" conaffinity="0"/></default>
 <worldbody><light pos="1 .6 2" dir="-.5 -.3 -1" directional="true" diffuse=".35 .35 .35"/>
@@ -394,8 +559,6 @@ def render(parts, legs_dir):
                 cam.type = mujoco.mjtCamera.mjCAMERA_FREE
                 cam.lookat[:] = (0, 0, 0.40)
                 cam.azimuth, cam.elevation, cam.distance = 180, 0, 2.0
-                mdl.vis.global_.orthographic = 1
-                mdl.vis.global_.fovy = 0.92
                 r.update_scene(d, camera=cam)
                 rows.append(r.render().copy())
                 r.close()
@@ -404,6 +567,55 @@ def render(parts, legs_dir):
             Image.fromarray(np.hstack(rows)).save(p)
             out[tag] = str(p)
     return out
+
+
+def render_hip(parts):
+    """The removable shell's joints: T03 lifted, the panels pulled out along X, the screws on their axes (dark): 4 x
+    M3x12 up through the plate into T03's bosses, 1 x M3x8 through each panel tab into T03's pad."""
+    import biped
+    import mujoco
+    from PIL import Image
+    p08 = trimesh.load(ROOT.parent / "leg_p0" / "exports" / "stl" / "P08_pelvis_biped.stl")
+    screws = []
+    for x, y in biped.SHELL_HOLES:                              # head under the plate
+        screws.append(rod((x, y, PLATE["z0"] - 2.5), (0, 0, 1), 1.5, 12.0 + 2.5))
+        screws.append(rod((x, y, PLATE["z0"] - 2.5), (0, 0, 1), 2.75, 2.5))
+    tab_screws = {}
+    for side in (1, -1):                                        # drawn with their panel
+        p, n = wall_point(Z0 + TAB_H / 2, side)
+        tab_screws[side] = trimesh.util.concatenate([rod(p + n * 2.5, -n, 1.5, 8.0 + 2.5), rod(p + n * 2.5, -n, 2.75, 2.5)])
+    lift = dict(T03_pelvis_ring=(0, 0, 45), T01_hip_front=(60, 0, 0), T02_hip_rear=(-60, 0, 0))
+    meshes = {"P08": (p08, ".55 .55 .6 1", (0, 0, 0)), "screws": (trimesh.util.concatenate(screws), ".12 .12 .14 1", (0, 0, 0)),
+              "tab_screw_f": (tab_screws[1], ".12 .12 .14 1", lift["T01_hip_front"]),
+              "tab_screw_r": (tab_screws[-1], ".12 .12 .14 1", lift["T02_hip_rear"])}
+    meshes.update({n: (parts[n], c, lift[n]) for n, c in (("T03_pelvis_ring", ".85 .55 .25 1"),
+                                                          ("T01_hip_front", ".3 .6 .9 1"), ("T02_hip_rear", ".3 .8 .4 1"))})
+    shots = []
+    with tempfile.TemporaryDirectory() as tmp:
+        asset, geoms = [], []
+        for n, (m, c, o) in meshes.items():
+            m.export(f"{tmp}/{n}.stl")
+            asset.append(f'<mesh name="{n}" file="{tmp}/{n}.stl" scale=".001 .001 .001"/>')
+            geoms.append(f'<geom type="mesh" mesh="{n}" rgba="{c}" pos="{o[0] / 1e3} {o[1] / 1e3} {o[2] / 1e3}"/>')
+        xml = f"""<mujoco><visual><global offwidth="1600" offheight="1600"/>
+<headlight ambient=".42 .42 .42" diffuse=".5 .5 .5" specular=".05 .05 .05"/></visual>
+<asset><texture type="skybox" builtin="flat" rgb1="1 1 1" rgb2="1 1 1" width="8" height="8"/>{"".join(asset)}</asset>
+<default><geom contype="0" conaffinity="0"/></default>
+<worldbody><light pos=".3 -.2 .6" dir="-.4 .3 -1" directional="true" diffuse=".35 .35 .35"/>{"".join(geoms)}</worldbody></mujoco>"""
+        mdl = mujoco.MjModel.from_xml_string(xml)
+        d = mujoco.MjData(mdl)
+        mujoco.mj_forward(mdl, d)
+        r = mujoco.Renderer(mdl, 700, 700)
+        for az, el in ((215, -22), (145, 28)):                  # from the front-left above, and from below
+            cam = mujoco.MjvCamera()
+            cam.lookat[:] = (0, 0, 0.05)
+            cam.azimuth, cam.elevation, cam.distance = az, el, 0.42
+            r.update_scene(d, camera=cam)
+            shots.append(r.render().copy())
+        r.close()
+    p = ROOT / "renders" / "hip_shell.png"
+    Image.fromarray(np.hstack(shots)).save(p)
+    return str(p)
 
 
 if __name__ == "__main__":
@@ -416,11 +628,21 @@ if __name__ == "__main__":
     (ROOT / "exports" / "print_ready").mkdir(parents=True, exist_ok=True)
     for name, m in parts.items():
         bed_pose(name, m).export(ROOT / "exports" / "print_ready" / f"{name}_print.stl")
+    bed_pose("T03_pelvis_ring", switch_variant(parts["T03_pelvis_ring"])).export(    # same bed pose as T03
+        ROOT / "exports" / "print_ready" / "T03_pelvis_ring_switch_print.stl")
+    scaffold = scaffold_variant(parts["T04_midriff"])
+    bed_pose("T04_midriff", scaffold).export(ROOT / "exports" / "print_ready" / "T04_midriff_scaffold_print.stl")   # same bed pose as T04
+    bed_pose("T05_chest", chest_scaffold(parts["T05_chest"])).export(ROOT / "exports" / "print_ready" / "T05_chest_scaffold_print.stl")
+    bed_pose("T06_shoulders", shoulders_scaffold(parts["T06_shoulders"])).export(
+        ROOT / "exports" / "print_ready" / "T06_shoulders_scaffold_print.stl")
+    near = union(parts["T03_pelvis_ring"], parts["T05_chest"])
+    print("micro-USB plug room, mm (-1 = blocked): T04", plug_room(union(near, parts["T04_midriff"])),
+          "scaffold", plug_room(union(near, scaffold)))
     if a.assembled:                                             # robot-frame copies for renders; not kept in the repo
         Path(a.assembled).mkdir(parents=True, exist_ok=True)
         for name, m in parts.items():
             m.export(Path(a.assembled) / f"{name}.stl")
-    print(render(parts, a.legs))
+    print(render(parts, a.legs), render_hip(parts))
     if not a.no_check:
         rep = check(parts, a.legs)
         (ROOT / "torso_report.json").write_text(json.dumps(rep, indent=1))

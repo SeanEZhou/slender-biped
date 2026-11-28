@@ -25,6 +25,10 @@ STEM = "P08_pelvis_biped"
 JOINTS = ("hip_yaw", "hip_roll", "hip_pitch", "knee")
 SPACING = leg.P["pelvis"]["biped_hip_spacing"]
 DY = SPACING / 2 - leg.HY          # the left leg is modelled at hip_y: shift it out to half the biped spacing
+# 2026-11-26, removable torso: the electronics stack bolts straight to the middle holes, and the torso slides down over
+# it. T03 is held by 4 x M3 up through these holes near the plate's front and rear edges into bosses inside its wall.
+# hardware/torso_p0/cad/torso.py builds the bosses from this list.
+SHELL_HOLES = ((29.5, -26.0), (29.5, 26.0), (-38.0, -19.0), (-38.0, 19.0))
 
 
 def part_pelvis_biped():
@@ -42,6 +46,8 @@ def part_pelvis_biped():
     for x in (-30.0, 0.0, 22.0):                     # future mounts, between the two cup risers
         for y in (-7.0, 7.0):
             body -= Pos(x, y, (pz0 + pz1) / 2) * Cylinder(leg.FIT["m3_clear_d"] / 2, 20)
+    for x, y in SHELL_HOLES:                          # the torso shell's screws, up from below
+        body -= Pos(x, y, (pz0 + pz1) / 2) * Cylinder(leg.FIT["m3_clear_d"] / 2, 20)
     return body
 
 

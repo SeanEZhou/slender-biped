@@ -727,8 +727,8 @@ list is in [`BOM.csv`](hardware/torso_p0/BOM.csv).
 
 | part | role |
 |---|---|
-| T01, T02 hip panels | slide in from the front and rear; one screw joins them between the legs |
-| T03 pelvis ring | bolts through a small floor to the plate's existing M3 holes, clamping the panels' ears under the plate |
+| T01, T02 hip panels | slide in from the front and rear; each hangs from T03 by a flush tab and one screw, and one screw joins them between the legs |
+| T03 pelvis ring | an open ring that slides down over the electronics; 4 screws up through the plate's edge holes hold it |
 | T04 midriff, T05 chest, T06 shoulders | stack on 8 mm sleeves, each held by 3–4 M3x8 screws; the arm openings are 48 mm |
 
 - **Print first:** the [thread test plate](hardware/torso_p0/fit_tests/m3_thread_test_print.stl) (under 5 g, holes
@@ -736,6 +736,8 @@ list is in [`BOM.csv`](hardware/torso_p0/BOM.csv).
   [`cad/torso.py`](hardware/torso_p0/cad/torso.py), then rerun the script. 2.9 mm held firm on a Bambu A1, and that's
   the current value.
 - **Then:** T03 and T04, to test the sleeve fit before printing the rest.
+- **A removable shell:** the electronics bolt straight to the plate and can be tested exposed; the whole torso then
+  slides over them and comes off again with 7 screws (2026-11-26, after the first T03's floor blocked the stack).
 - **Print setup:** files in [`exports/print_ready/`](hardware/torso_p0/exports/print_ready/) are already oriented for
   a 256 mm bed. Walls are 2.4 mm, and each part is at most 81 mm tall.
 - **Changing the design:** [`T1_shape.json`](hardware/torso_p0/T1_shape.json) defines the shape. Arm openings and seams
@@ -1358,20 +1360,22 @@ their cables in the front channel, so the mount only has to hold the battery and
 ### 18.2 Checked along the assembly path
 
 A script slices each torso tube every millimetre. The check follows the build order:
-1. T03 goes on the plate.
-2. The loaded mount is lowered into T03.
-3. T04, T05 and T06 are lowered over it.
+1. The loaded mount is bolted to the plate.
+2. T03, T04, T05 and T06 are lowered over it.
 
 At every height, every part has to pass each tube section that slides past it. The boards and their plugs count as
-keep-out boxes. With 1 mm clearance all of it passes. The one exception is a 1 mm² graze between T06's neck and the box
-assumed for the Pi's USB plugs, which clears with no clearance asked. A deliberately oversized part fails the check, so
-a pass means something.
+keep-out boxes. With 1 mm clearance all of it passes. A deliberately oversized part fails the check, so a pass means
+something.
+
+The first build had T03 on the plate first, bolted through a floor to the plate's middle holes, with the mount on that
+floor. On the robot the floor was in the way of the stack, so the torso is now a removable shell: T03 has no floor,
+slides over the mount, and screws to four new holes near the plate's edges from below; the hip panels hang from T03
+([torso README](hardware/torso_p0/README.md#removable-shell)).
 
 ### 18.3 Fitting what's already on the robot
 
 - **The plate's screws.** The base uses the plate's four existing M3 holes. Its screws go down through counterbored
-  holes into the nuts under the plate and the hip panels' ear nuts, replacing T03's floor screws. The heads sit flush
-  with the pouch floor, under the battery.
+  holes into nuts under the plate. The heads sit flush with the pouch floor, under the battery.
 - **Pilots.** Every pilot is self-tapping into the print:
   - M3 uses the torso's 2.9 mm, from its thread test;
   - both boards use 2.5 mm for M2.5 (the adapter's screws turned out to be M2.5 too).
@@ -1383,7 +1387,7 @@ a pass means something.
 
 ### 18.4 Status
 
-The mount is designed and checked in CAD, but not printed yet. Loaded, it weighs about **243 g**, with its centre of
+The mount is printed and bolted to the plate, and the Raspberry Pi has run the robot standing. Loaded, it weighs about **243 g**, with its centre of
 mass 80 mm above the plate. The simulator has a 20 g placeholder for these parts, so the robot gets about 21 % heavier,
 high up. The parts need weighing, adding to the model and retraining before the current policies can be trusted with
 it.

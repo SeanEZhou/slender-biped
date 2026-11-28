@@ -8,8 +8,9 @@ along the torso's length so it all passes the torso's waist. A separate strap ho
 Outputs: exports/print_ready/*.stl, exports/assembled/*.stl (leg CAD frame, components as boxes), renders/mount_*.png,
 mount_report.json.
 
-Frame: the leg CAD frame (+X forward, +Y left, +Z up, mm). Heights below are zp = z - PLATE_TOP. The mount sits on
-T03's 3 mm floor (zp 3); without the torso it sits on the plate, 3 mm lower.
+Frame: the leg CAD frame (+X forward, +Y left, +Z up, mm). Heights below are zp = z - PLATE_TOP, as designed: on
+T03's old 3 mm floor (zp 3). Since 2026-11-26 the mount sits straight on the plate, SEAT_DZ (3 mm) lower; T03 has no
+floor and slides down over it with the rest of the torso. The part itself is unchanged.
 
     side view (from the left)             The torso's waist (T03/T04 seam) leaves about 55 mm front to back and
                                           72 mm side to side, rounded, so the wide parts stack in the middle:
@@ -22,9 +23,8 @@ T03's 3 mm floor (zp 3); without the torso it sits on the plate, 3 mm lower.
                  | |  IMU                     (servo sockets down, USB-C and DC terminals up)
           =======base=======                - in front, high: two ribs; the lever connectors and the buck converter
                                               ride free on their cables; zip-tie holes through the ribs
-Fixing: 4 x M3 down through counterbores in the base, through T03's floor and the plate: at (0, +-7) into nuts under the
-plate (T03's two middle floor screws, longer), at (22, +-7) into the front hip panel's ear nuts (nuts without the
-torso). Pilots self-tap: M3 as the frame (params.yaml fit.m3_pilot_d, 2.9), M2.5 2.5 (Pi and Waveshare).
+Fixing: 4 x M3x12 down through counterbores in the base and the plate, at (0, +-7) and (22, +-7), into nuts under the
+plate (E03 holds a pair). Pilots self-tap: M3 as the frame (params.yaml fit.m3_pilot_d, 2.9), M2.5 2.5 (Pi and Waveshare).
 """
 from __future__ import annotations
 
@@ -53,8 +53,9 @@ M3_CLEAR, M3_PILOT = FIT["m3_clear_d"], FIT["m3_pilot_d"]     # the frame's M3 s
 M3_HEAD_D, M3_HEAD_H = 6.2, 3.0
 M25_PILOT = 2.5                          # M2.5 (Pi and Waveshare): the size the Waveshare's screws were found to hold in
 
-# --- base, on T03's floor
+# --- base, designed on T03's old floor (zp 3); as built it sits on the plate (SEAT_DZ)
 BASE_Z, BASE_T = 3.0, 6.0
+SEAT_DZ = -BASE_Z
 FLOOR = BASE_Z + BASE_T                   # 9: the pouch floor
 BASE_X0, BASE_X1, BASE_INSET = -17.5, 26.0, 1.5
 BASE_HOLES = ((0.0, -7.0), (0.0, 7.0), (22.0, -7.0), (22.0, 7.0))   # P08 pairs: M3 down through counterbores into nuts
@@ -119,7 +120,7 @@ def vol(man):
     return 0.0 if man.is_empty() else man.volume()
 
 
-def to_tm(man, dz=PLATE_TOP):
+def to_tm(man, dz=PLATE_TOP + SEAT_DZ):
     mesh = man.to_mesh()
     v = np.asarray(mesh.vert_properties)[:, :3].astype(float)
     v[:, 2] += dz
@@ -265,33 +266,29 @@ def group(n):
 
 # ---------------------------------------------------------------- torso fit
 def torso_check(asm, free, top):
-    """Assembly order: T03 on the plate first, the mount lowered into it, then T04, T05, T06 lowered over it.
-    The mount's section at height h must pass every T03 section above h on the way down, and every section of a
-    later tube that slides past it (that tube's sections from its bottom up to h). Returns per tube the worst area
-    (mm2) of the mount outside that free space, at margin 0 and MARGIN."""
+    """Assembly order (2026-11-26): the mount on the plate first (tested exposed), then T03, T04, T05 and T06
+    lowered over it, one by one or stacked. The mount's section at height h (as seated) must pass every section of
+    each tube that slides past it: that tube's sections from its bottom up to h. Returns per tube the worst area (mm2)
+    of the mount outside that free space, at margin 0 and MARGIN."""
     res = {}
-    hs = list(range(int(BASE_Z) + 1, int(np.ceil(top)) + 1))
+    asm = asm.translate((0.0, 0.0, SEAT_DZ))
+    top += SEAT_DZ
+    hs = list(range(1, int(np.ceil(top)) + 1))
     sec = {h: asm.slice(h - 0.5) for h in hs}
     for t in TUBES:
         f = free[t]
         lo, hi = min(f), max(f)
         worst = {0.0: (0.0, None), MARGIN: (0.0, None)}
         acc = None
-        order = range(hi, lo - 1, -1) if t == TUBES[0] else range(lo, hi + 1)
         allowed = {}
-        for s in order:                         # running intersection: T03 from its top down, the others bottom up
+        for s in range(lo, hi + 1):             # running intersection, bottom up
             if s in f:
                 acc = f[s] if acc is None else acc ^ f[s]
             allowed[s] = acc
         for h in hs:
-            if t == TUBES[0]:
-                if h > hi:
-                    continue
-                a = allowed[max(h, lo)]
-            else:
-                if h < lo:
-                    continue
-                a = allowed[min(h, hi)]
+            if h < lo:
+                continue
+            a = allowed[min(h, hi)]
             for m in worst:
                 out = (sec[h] - (a.offset(-m, m3d.JoinType.Round) if m else a)).area()
                 if out > worst[m][0]:
@@ -301,8 +298,9 @@ def torso_check(asm, free, top):
 
 
 def base_outline(free):
-    """Inside every T03 section the base passes on its way down (the later tubes stop above it), inset, cut to the
-    base's x range."""
+    """Inside every T03 section from the base's design height up, inset, cut to the base's x range. (Kept from the
+    old assembly order, so the printed part stays the same: the waist bounds it, and T03's new bosses and pads lie
+    outside it.)"""
     acc = None
     for s, cs in free[TUBES[0]].items():
         if s >= BASE_Z:
@@ -352,21 +350,20 @@ def main():
     top = asm.bounding_box()[5]
     rep["torso_fit"] = torso_check(asm, free, top)
     rep["torso_fit"]["top_zp"] = round(top, 1)
-    rep["torso_fit"]["note"] = ("mount on T03's floor (zp 3); worst area of any part outside the free space of each "
-                                "tube as it slides past, with 0 and 1 mm clearance")
+    rep["torso_fit"]["note"] = ("mount on the plate (zp 0), every tube lowered over it; worst area of any part "
+                                "outside the free space of each tube as it slides past, with 0 and 1 mm clearance")
 
     items = [(n, to_tm(m).volume * DENSITY * FILL, to_tm(m).center_mass) for n, m in (("E01_mount", a), ("E02_battery_strap", b))]
     items += [(n, g, to_tm(m).center_mass) for n, (m, g) in comps.items() if g]
-    items.append(("screws", SCREWS_G, np.array([0.0, 0.0, PLATE_TOP + 60.0])))
-    items.append((FLOATING[0], FLOATING[1], np.array(FLOATING[2]) + (0, 0, PLATE_TOP)))
+    items.append(("screws", SCREWS_G, np.array([0.0, 0.0, PLATE_TOP + SEAT_DZ + 60.0])))
+    items.append((FLOATING[0], FLOATING[1], np.array(FLOATING[2]) + (0, 0, PLATE_TOP + SEAT_DZ)))
     m_tot = sum(g for _, g, _ in items)
     com = sum(g * c for _, g, c in items) / m_tot
     rep["mass"] = {"items_g": {n: round(g, 1) for n, g, _ in items}, "total_g": round(m_tot, 1),
                    "com_mm_leg_frame": [round(float(c), 1) for c in com],
                    "com_height_above_plate_top_mm": round(float(com[2] - PLATE_TOP), 1)}
     rep["screws"] = {
-        "base": "4 x M3 down through the counterbores (2.8 mm of base under the head): with the torso (+3 mm floor, 5 mm "
-                "plate) M3x14 into the nuts / ear nuts, M3x16 if an ear nut doesn't catch; without the torso M3x12 + nut",
+        "base": "4 x M3x12 down through the counterbores (2.8 mm of base under the head) and the 5 mm plate into nuts",
         "battery strap": "2 x M3x10 (3 mm bar + 7 into the pouch-wall bosses)",
         "raspberry pi": "4 x M2.5x10 (1.4 board + 3 standoff + 3 spine + 3 front boss, pilot 2.5 through)",
         "waveshare": "4 x M2.5x8 (1.6 board + 4 standoff + 2.4 of the 3 mm spine; pilot 2.5 through)",
@@ -447,6 +444,31 @@ def render(ta, tb, comps):
                 img = img[max(ys.min() - 24, 0):ys.max() + 25, max(xs.min() - 24, 0):xs.max() + 25]
             Image.fromarray(img).save(ROOT / "renders" / f"mount_{tag}.png")
             r.close()
+    views_strip()
+
+
+def views_strip():
+    """renders/mount_views.png (root README): front, back and side, cropped to the same height, labelled."""
+    from PIL import Image, ImageDraw, ImageFont
+    crops = []
+    for tag in ("front", "back", "side"):
+        img = np.asarray(Image.open(ROOT / "renders" / f"mount_{tag}.png").convert("RGB"))
+        ys, xs = np.nonzero((img < 245).any(axis=2))
+        crops.append(img[ys.min():ys.max() + 1, max(xs.min() - 10, 0):xs.max() + 11])
+    h = 800
+    crops = [np.asarray(Image.fromarray(c).resize((round(c.shape[1] * h / c.shape[0]), h), Image.LANCZOS)) for c in crops]
+    out = Image.new("RGB", (sum(c.shape[1] for c in crops) + 20 * (len(crops) - 1), h + 44), "white")
+    draw = ImageDraw.Draw(out)
+    try:
+        font = ImageFont.truetype("DejaVuSans.ttf", 20)
+    except OSError:
+        font = ImageFont.load_default()
+    x = 0
+    for c, label in zip(crops, ("front", "back", "side (front at left)")):
+        out.paste(Image.fromarray(c), (x, 44))
+        draw.text((x + 10, 10), label, fill="black", font=font)
+        x += c.shape[1] + 20
+    out.save(ROOT / "renders" / "mount_views.png")
 
 
 if __name__ == "__main__":

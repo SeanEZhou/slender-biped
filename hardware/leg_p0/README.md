@@ -154,7 +154,8 @@ that warm. Reprint the brackets in PETG before long powered holds or standing te
 
 `cad/biped.py` builds **P08**, one plate holding both hip-yaw cups, with the hips **80 mm** apart
 (`pelvis.biped_hip_spacing`). There's no desk clamp: hold it by hand. The M3 holes on the centreline
-are for a later handle or torso. The right leg is the mirror of the left; the servo is symmetric about
+hold the electronics mount. Four more near the front and rear edges (`SHELL_HOLES`, added 2026-11-26) hold the
+torso shell; they can be drilled into an existing plate (see the torso README). The right leg is the mirror of the left; the servo is symmetric about
 its own length/width plane, so each mirrored pocket holds a real servo turned 180°.
 
 Why 80 mm and not the sim's 60 mm: at 60 the real legs are 12.8 mm apart (knee servo and horns),

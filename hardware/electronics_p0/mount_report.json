@@ -37,7 +37,7 @@
    },
    "margin_1mm": {
     "outside_mm2": 0.0,
-    "at_zp": null
+    "at_zp": 187
    }
   },
   "T04_midriff": {
@@ -66,15 +66,15 @@
     "at_zp": null
    },
    "margin_1mm": {
-    "outside_mm2": 1.2,
-    "at_zp": 200
+    "outside_mm2": 0.0,
+    "at_zp": null
    }
   },
   "top_zp": 200.1,
-  "note": "mount on T03's floor (zp 3); worst area of any part outside the free space of each tube as it slides past, with 0 and 1 mm clearance"
+  "note": "mount on the plate (zp 0), every tube lowered over it; worst area of any part outside the free space of each tube as it slides past, with 0 and 1 mm clearance"
  },
  "screws": {
-  "base": "4 x M3 down through the counterbores (2.8 mm of base under the head): with the torso (+3 mm floor, 5 mm plate) M3x14 into the nuts / ear nuts, M3x16 if an ear nut doesn't catch; without the torso M3x12 + nut",
+  "base": "4 x M3x12 down through the counterbores (2.8 mm of base under the head) and the 5 mm plate into nuts",
   "battery strap": "2 x M3x10 (3 mm bar + 7 into the pouch-wall bosses)",
   "raspberry pi": "4 x M2.5x10 (1.4 board + 3 standoff + 3 spine + 3 front boss, pilot 2.5 through)",
   "waveshare": "4 x M2.5x8 (1.6 board + 4 standoff + 2.4 of the 3 mm spine; pilot 2.5 through)",
@@ -95,8 +95,8 @@
   "com_mm_leg_frame": [
    -1.6,
    0.0,
-   110.7
+   107.7
   ],
-  "com_height_above_plate_top_mm": 80.0
+  "com_height_above_plate_top_mm": 77.0
  }
 }

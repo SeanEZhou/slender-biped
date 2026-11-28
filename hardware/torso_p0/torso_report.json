@@ -4,13 +4,13 @@
    "watertight": true,
    "bodies": 1,
    "bbox_on_bed_mm": [
-    89.8,
+    89.6,
     115.2,
     81.0
    ],
    "fits_bed": true,
-   "mass_g": 71,
-   "overhang_over_50deg_mm2": 38
+   "mass_g": 70,
+   "overhang_over_50deg_mm2": 163
   },
   "T04_midriff": {
    "watertight": true,
@@ -54,11 +54,11 @@
    "bbox_on_bed_mm": [
     56.0,
     73.8,
-    72.0
+    84.0
    ],
    "fits_bed": true,
-   "mass_g": 16,
-   "overhang_over_50deg_mm2": 1503
+   "mass_g": 13,
+   "overhang_over_50deg_mm2": 149
   },
   "T02_hip_rear": {
    "watertight": true,
@@ -66,21 +66,23 @@
    "bbox_on_bed_mm": [
     46.0,
     79.5,
-    72.0
+    84.0
    ],
    "fits_bed": true,
-   "mass_g": 15,
-   "overhang_over_50deg_mm2": 1474
+   "mass_g": 12,
+   "overhang_over_50deg_mm2": 5
   }
  },
- "total_mass_g": 213,
+ "total_mass_g": 206,
  "com_mm": [
   -2.9,
   -0.0,
-  111.9
+  114.7
  ],
  "between_pieces_mm3": {
   "T03_pelvis_ring+T04_midriff": 0.0,
+  "T03_pelvis_ring+T01_hip_front": 0.0,
+  "T03_pelvis_ring+T02_hip_rear": 0.0,
   "T04_midriff+T05_chest": 0.0,
   "T05_chest+T06_shoulders": 0.0,
   "T01_hip_front+T02_hip_rear": 0.0

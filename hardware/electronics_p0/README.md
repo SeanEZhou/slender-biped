@@ -27,7 +27,8 @@ Only the middle can take the Pi (56 mm wide) and the battery pouch (40 mm), so t
 The narrow parts go in front of the spine: the IMU on the base and the Waveshare above it. Above the Waveshare, two
 ribs make a channel for the lever connectors, the buck converter and the cables.
 
-Heights above the plate, with the mount on T03's 3 mm floor:
+Heights above the plate as designed, on the first T03's 3 mm floor. The mount now sits straight on the plate
+(2026-11-26), so everything is 3 mm lower than listed:
 
 | part | height |
 |---|---|
@@ -40,14 +41,13 @@ Heights above the plate, with the mount on T03's 3 mm floor:
 
 ## Torso fit (checked)
 
-The check follows the assembly order:
-1. T03 goes on the plate.
-2. The mount is lowered into T03.
-3. T04, T05 and T06 are lowered over the mount.
+The check follows the assembly order (since 2026-11-26, with the torso a removable shell):
+1. The mount is bolted to the plate and tested exposed.
+2. T03, T04, T05 and T06 are lowered over it, one by one or stacked.
 
 At every height, every part (the boards and their plugs as keep-out boxes) has to pass each tube section that slides
-past it. With 1 mm clearance, every tube passes. The one exception is a 1 mm² graze with T06's neck by the box assumed
-for the Pi's USB plugs, 200 mm up. It clears with no clearance asked.
+past it. With 1 mm clearance, every tube passes, T03 included. (When the mount stood 3 mm higher on T03's floor, the
+box assumed for the Pi's USB plugs grazed T06's neck by 1 mm²; seated on the plate it clears.)
 
 `mount_report.json` has the numbers under `torso_fit`. A deliberately oversized part fails the check, so a pass means
 something.
@@ -60,7 +60,8 @@ something.
 | E02 battery strap, 47 × 22 × 3.8 mm | as exported: flat | none |
 | E03 nut holder, 14 × 28 × 20 mm (a tool, not part of the robot) | as exported: pocket face on the bed | none |
 
-E03 holds the two M3 nuts under the plate's middle holes, (0, ±7), so they don't have to be held by hand. It's built
+E03 holds two M3 nuts under the plate, a pair 14 mm apart: the middle holes (0, ±7) or the front ones (22, ±7), so they
+don't have to be held by hand. It's built
 by `cad/nut_holder.py`.
 - **Shape:** a block that tapers down to a small ribbed knob, 20 mm tall, so it stays clear of the leg wires.
 - **Use:** drop a nut into each hex pocket and press the holder up against the plate's underside by its knob. Drive the
@@ -83,7 +84,7 @@ To check the M2.5 size, print `fit_tests/m25_thread_test_print.stl`, a 22 × 10.
 
 | what | screws |
 |---|---|
-| base, all four plate holes: (0, ±7) and (22, ±7) | 4 × M3 down through 3.4 mm counterbored holes, through T03's floor and the plate. The middle pair go into the nuts under the plate (they replace T03's two middle floor screws); the front pair go into the front hip panel's ear nuts. M3x14 with the torso (M3x16 if an ear nut doesn't catch); M3x12 with nuts without it. |
+| base, all four plate holes: (0, ±7) and (22, ±7) | 4 × M3x12 down through 3.4 mm counterbored holes and the plate, into nuts under the plate. E03 holds a pair of nuts. The torso doesn't use these holes: it has its own, near the plate's edges. |
 | battery strap | 2 × M3x10 into the thickened pouch walls |
 | Raspberry Pi | 4 × M2.5x10. The pilots run through the 3 mm standoffs, the spine and the 3 mm bosses on the front. |
 | Waveshare | 4 × M2.5x8, on 4 mm standoffs |
@@ -104,14 +105,16 @@ To check the M2.5 size, print `fit_tests/m25_thread_test_print.stl`, a 22 × 10.
 
 ## Assembly
 
-1. Set the empty mount on T03's floor. Without the torso, set it on the plate.
-2. Drive the four base screws down through the counterbores, holding the middle pair's nuts with E03. Do this first: the middle pair are reached straight down
-   the pouch, past the spine's back face, and the IMU and the Waveshare cover the front pair.
+1. Set the empty mount on the plate (no torso yet).
+2. Drive the four base screws down through the counterbores, holding the nuts under the plate with E03, a pair at a
+   time. Do this first: the middle pair are reached straight down the pouch, past the spine's back face, and the IMU
+   and the Waveshare cover the front pair.
 3. Fit the IMU, the Waveshare and the Pi.
 4. Put the battery in the pouch, leads up and against the spine. Screw the strap across the back. A pad on the strap
    leaves 0.2 mm to a 17.0 mm pack, so add foam if the pack is thinner.
-5. Wire the lever connectors, the buck converter and the plugs, then lower T04, T05 and T06 over the mount.
-6. Rerun `python policy_stand.py imu-calib`. The IMU has moved and turned.
+5. Wire the lever connectors, the buck converter and the plugs, and test with everything exposed.
+6. Lower the torso over the mount and screw it down ([torso README](../torso_p0/README.md#assembly)).
+7. Rerun `python policy_stand.py imu-calib`. The IMU has moved and turned.
 
 ## Mass and the simulator
 
@@ -136,7 +139,7 @@ trusting the current policies.
 
 ## Not verified
 
-- Nothing here has been printed yet.
+- E01 is printed and on the robot, bolted straight to the plate. The rest of this list is from before that.
 - The 2.5 mm M2.5 pilots haven't been tried in a printed standoff yet.
 - These come from photos and estimates:
   - the Waveshare's outline and connector positions;
