@@ -1,0 +1,56 @@
+== gated
+turn z12_pM vx 0.0 heading 12 deg | walk 0-2 s, turn to 9 s, walk to 11 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  10.7 deg (p10   5.1, p90  13.5; asked 12) | then walked  0.1 cm in 0.5 s, heading error at the end  1.5 deg | yaw drift in the first walk  +0.1 deg
+        hip yaw during the turn: p5  -8.4 p95  +6.3 deg
+        hip yaw at the end: |L|, |R| median  3.3,  4.2 deg
+        reference twist at the end |w| max median  2.6 deg; walking at the end 62 %; time walking in the turn 7.0 s
+  right up 100 /  94 /  94 %  (walk / turn / walk) | turned  12.4 deg (p10   9.1, p90  16.7; asked 12) | then walked -0.0 cm in 0.5 s, heading error at the end  0.9 deg | yaw drift in the first walk  +0.1 deg
+        hip yaw during the turn: p5  -1.0 p95 +14.7 deg
+        hip yaw at the end: |L|, |R| median  4.0,  4.9 deg
+        reference twist at the end |w| max median  0.0 deg; walking at the end 47 %; time walking in the turn 7.0 s
+turn z12_pM vx 0.0 heading 15 deg | walk 0-2 s, turn to 9 s, walk to 11 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  13.4 deg (p10   6.4, p90  16.5; asked 15) | then walked  0.0 cm in 0.5 s, heading error at the end  1.6 deg | yaw drift in the first walk  +0.2 deg
+        hip yaw during the turn: p5 -10.4 p95  +6.4 deg
+        hip yaw at the end: |L|, |R| median  2.8,  4.2 deg
+        reference twist at the end |w| max median  1.4 deg; walking at the end 62 %; time walking in the turn 7.0 s
+  right up 100 /  94 /  94 %  (walk / turn / walk) | turned  14.5 deg (p10  12.1, p90  21.3; asked 15) | then walked -0.0 cm in 0.5 s, heading error at the end  1.7 deg | yaw drift in the first walk  +0.1 deg
+        hip yaw during the turn: p5  -0.6 p95 +16.3 deg
+        hip yaw at the end: |L|, |R| median  3.2,  5.0 deg
+        reference twist at the end |w| max median  0.0 deg; walking at the end 60 %; time walking in the turn 6.0 s
+turn z12_pM vx 0.0 heading 30 deg | walk 0-2 s, turn to 9 s, walk to 11 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  28.8 deg (p10  23.4, p90  31.8; asked 30) | then walked -0.0 cm in 0.5 s, heading error at the end  1.4 deg | yaw drift in the first walk  +0.2 deg
+        hip yaw during the turn: p5 -10.8 p95 +14.8 deg
+        hip yaw at the end: |L|, |R| median  4.2,  4.3 deg
+        reference twist at the end |w| max median  0.0 deg; walking at the end 25 %; time walking in the turn 5.7 s
+  right up 100 /  94 /  94 %  (walk / turn / walk) | turned  30.7 deg (p10  26.5, p90  36.4; asked 30) | then walked  0.1 cm in 0.5 s, heading error at the end  1.5 deg | yaw drift in the first walk  +0.1 deg
+        hip yaw during the turn: p5 -10.0 p95 +18.6 deg
+        hip yaw at the end: |L|, |R| median  3.4,  3.9 deg
+        reference twist at the end |w| max median  0.0 deg; walking at the end 53 %; time walking in the turn 7.0 s
+turn z12_pM vx 0.0 heading 12 deg | walk 0-2 s, turn to 9 s, walk to 11 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned   9.8 deg (p10   3.7, p90  13.2; asked 12) | then walked  0.0 cm in 0.5 s, heading error at the end  1.5 deg | yaw drift in the first walk  +0.7 deg
+        hip yaw during the turn: p5  -7.6 p95  +6.6 deg
+        hip yaw at the end: |L|, |R| median  4.3,  3.5 deg
+        reference twist at the end |w| max median  1.1 deg; walking at the end 62 %; time walking in the turn 7.0 s
+  right up 100 /  94 /  94 %  (walk / turn / walk) | turned  13.8 deg (p10  10.3, p90  15.4; asked 12) | then walked  0.1 cm in 0.5 s, heading error at the end  1.6 deg | yaw drift in the first walk  +0.1 deg
+        hip yaw during the turn: p5  -1.8 p95 +14.6 deg
+        hip yaw at the end: |L|, |R| median  4.7,  4.3 deg
+        reference twist at the end |w| max median  0.0 deg; walking at the end 53 %; time walking in the turn 7.0 s
+== gate-free
+turn z12_pM vx 0.0 heading 12 deg | walk 0-2 s, turn to 9 s, walk to 11 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  10.7 deg (p10   5.1, p90  13.5; asked 12) | then walked  0.0 cm in 0.5 s, heading error at the end  1.4 deg | yaw drift in the first walk  +0.1 deg
+        hip yaw during the turn: p5  -8.4 p95  +6.4 deg
+        hip yaw at the end: |L|, |R| median  3.0,  4.0 deg
+        reference twist at the end |w| max median  3.5 deg; walking at the end 62 %; time walking in the turn 7.0 s
+  right up 100 /  94 /  94 %  (walk / turn / walk) | turned  12.2 deg (p10   8.8, p90  16.0; asked 12) | then walked -0.0 cm in 0.5 s, heading error at the end  0.9 deg | yaw drift in the first walk  +0.2 deg
+        hip yaw during the turn: p5  -1.2 p95 +14.7 deg
+        hip yaw at the end: |L|, |R| median  4.0,  4.9 deg
+        reference twist at the end |w| max median  0.0 deg; walking at the end 47 %; time walking in the turn 7.0 s
+turn z12_pM vx 0.0 heading 30 deg | walk 0-2 s, turn to 9 s, walk to 11 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  28.6 deg (p10  23.6, p90  31.6; asked 30) | then walked  0.0 cm in 0.5 s, heading error at the end  1.5 deg | yaw drift in the first walk  +0.1 deg
+        hip yaw during the turn: p5 -10.8 p95 +14.9 deg
+        hip yaw at the end: |L|, |R| median  3.7,  4.2 deg
+        reference twist at the end |w| max median  1.7 deg; walking at the end 50 %; time walking in the turn 5.7 s
+  right up 100 /  94 /  94 %  (walk / turn / walk) | turned  29.6 deg (p10  26.7, p90  34.7; asked 30) | then walked -0.0 cm in 0.5 s, heading error at the end  1.3 deg | yaw drift in the first walk  +0.2 deg
+        hip yaw during the turn: p5 -10.3 p95 +18.6 deg
+        hip yaw at the end: |L|, |R| median  3.8,  3.9 deg
+        reference twist at the end |w| max median  0.0 deg; walking at the end 60 %; time walking in the turn 7.0 s

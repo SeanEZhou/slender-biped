@@ -1,7 +1,7 @@
 # Cinderella phone app
 
-Drive the robot from an Android phone: STAND UP / ACTIVATE / TERMINATE, tap FORWARD to walk (tap again to stop), LEFT / RIGHT to turn
-45° in place. Three pieces:
+Drive the robot from an Android phone: STAND UP / ACTIVATE / TERMINATE; FORWARD walks, LEFT / RIGHT turn in place (tap to
+keep going, tap again to stop; or hold to move only while held). Three pieces:
 
 | piece | where | what |
 |---|---|---|
@@ -10,7 +10,9 @@ Drive the robot from an Android phone: STAND UP / ACTIVATE / TERMINATE, tap FORW
 | Android app | this folder | a full-screen WebView with the interface bundled; Android Studio project, no libraries |
 
 ## Run it
-1. On the Pi (or install `robot_server.service` so it starts at boot):
+1. The server on the Pi. Once, from the PC: `scripts/pi_service.sh` installs it as a systemd service, so it starts at
+   every boot and restarts if it crashes (`scripts/pi_service.sh status` shows its log, `... stop` disables it). Or
+   by hand on the Pi:
    ```bash
    cd ~/slender-biped/hardware/leg_p0/software && ~/venv-hw/bin/python robot_server.py
    ```
@@ -22,14 +24,16 @@ Drive the robot from an Android phone: STAND UP / ACTIVATE / TERMINATE, tap FORW
 | button | does | runner key |
 |---|---|---|
 | STAND UP | torque on, legs to the stance pose; then it waits | starts the runner |
-| ACTIVATE | engages the policy, standing in place (set the robot down where you want it first) | Enter |
-| FORWARD (toggle) | tap: walks at the set speed; tap again (STOP): stands | g / p |
-| LEFT / RIGHT | turns 45° in place (only policies trained to turn; none turns reliably on the robot yet) | l / r |
+| ACTIVATE | engages the policy, standing in place (set the robot down where you want it first). It first re-zeroes the gyro once the robot is still (HOLD STILL, ~2 s; let go of it) | Enter |
+| FORWARD | walks at the set speed with the walking policy (tap: until tapped again; hold: while held) | g / p |
+| LEFT / RIGHT | keeps turning in place with the turning policy (⚙ > TURNING POLICY: z14_p for left turns, with ⚙ > SETTLE GATE OFF); switching between walking and turning, the robot stops, settles, then changes policy. Older walk + turn runs (z9_t3, z9_t4): one 45° turn | a / d (l / r) |
 | TERMINATE | the policy stops; the robot holds the stance pose, torque on | q |
-| ABORT | before ACTIVATE: back out, holding the stance | q |
+| ABORT | before ACTIVATE (or during HOLD STILL): back out, holding the stance | q |
 | ⚙ > hold RELEASE TORQUE | torque off on all servos (the robot goes limp) | `biped_bench.py off` |
+| ⚙ > hold SHUT DOWN THE PI (3 s) | torque off (the robot goes limp), then the Pi powers off; switch the power off once its green LED stops blinking (~20 s). Refused while a policy runs or pose mode is on | `sudo -n poweroff` |
+| POSE | opens the pose page (only with no policy running): the legs as a front and a side wireframe, tilted by the IMU; tap a servo, then JOG it at the set speed or set its target; per joint HOLD (full torque), SOFT (low torque: push it by hand and it stays there) or FREE (torque off). SAVE KEYFRAME stores all 10 angles, tilt, loads and a note; REC records a demonstration at 50 Hz; GO moves to a saved keyframe. Files: `keyframes/` on the Pi | `pose_tool.py` |
 
-Safety: while walking the app repeats FORWARD every 0.25 s (a dead-man: 0.7 s without one and the server sends p, and
+Safety: while a button is on the app repeats it every 0.25 s (a dead-man: 0.7 s without one and the server sends p, and
 the button turns itself off). If the
 server dies, the runner reads its closed terminal as q. The runner's own stops (tilt, IMU, bus) still apply.
 `robot_server.py --token SECRET` makes the server ignore anyone on the Wi-Fi without that token (⚙ > token).

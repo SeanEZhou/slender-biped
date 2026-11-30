@@ -47,17 +47,21 @@ st = st.replace(info={**st.info, "phase": jp.zeros_like(st.info["phase"]), "cmd"
 pol = (lambda o: jp.zeros(o.shape[:-1] + (nj,))) if a.zero else W
 iy = [list(env.joints).index(j) for j in env.joints if j.endswith("hip_yaw")]
 HC = bool(cfg.heading_cmd)
-if HC:
+P2 = bool(getattr(cfg, "turn_ref2", False))     # round 33 pair turn: a held command; --deg is each pair's turn
+if P2:
+    g_turn = jp.stack([jp.zeros(N), jp.zeros(N), sgn * np.radians(a.deg) / 2], -1)
+elif HC:
     g_turn = jp.zeros((N, 3))
 def body(c, k):
     st, dead = c
     cg = jp.where((k >= k1) & (k < k2), g_turn, g_walk)
-    hd_ = st.info["heading"] + jp.where(k == k1, sgn * np.radians(a.deg), 0.0) if HC else st.info["heading"]
+    hd_ = st.info["heading"] + jp.where(k == k1, sgn * np.radians(a.deg), 0.0) if (HC and not P2) else st.info["heading"]
     st = st.replace(info={**st.info, "cmd_goal": cg, "heading": hd_})
     st2 = wenv.step(st, pol(st.obs["state"])); dead = dead | (st2.done > 0); ps = st2.pipeline_state
-    return (st2, dead), (ps.qpos[:, 0:2], ps.qpos[:, 3:7], ps.qpos[:, 7:7 + nj][:, jp.array(iy)], dead, st2.info["heading"])
-(st, dead), (xy, quat, qy, dd, hd) = jax.jit(lambda c: jax.lax.scan(body, c, jp.arange(nst)))((st, jp.zeros(N, bool)))
-xy, quat, qy, dd, hd = map(np.asarray, (xy, quat, qy, dd, hd))
+    return (st2, dead), (ps.qpos[:, 0:2], ps.qpos[:, 3:7], ps.qpos[:, 7:7 + nj][:, jp.array(iy)], dead, st2.info["heading"],
+                         st2.info["tyaw"], st2.info["walking"])
+(st, dead), (xy, quat, qy, dd, hd, ty, wk) = jax.jit(lambda c: jax.lax.scan(body, c, jp.arange(nst)))((st, jp.zeros(N, bool)))
+xy, quat, qy, dd, hd, ty, wk = map(np.asarray, (xy, quat, qy, dd, hd, ty, wk))
 w, x, y, z = [quat[..., i] for i in range(4)]
 yaw = np.unwrap(np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)), axis=0)
 dt = cfg.ctrl_dt
@@ -85,3 +89,14 @@ for name, sel in (("left", np.arange(N) < N // 2), ("right", np.arange(N) >= N /
     print(msg)
     yr = np.degrees(qy[k1:k2][:, sel])
     print(f"        hip yaw during the turn: p5 {np.percentile(yr, 5):+5.1f} p95 {np.percentile(yr, 95):+5.1f} deg")
+    ye = np.degrees(np.abs(qy[-1][sel]))                 # round 32: unwound at the end? (hip yaws back near 0)
+    print(f"        hip yaw at the end: |L|, |R| median {np.median(ye[:, 0]):4.1f}, {np.median(ye[:, 1]):4.1f} deg")
+    if P2 and ok_t.any():                                # round 33: turning in place? (pelvis travel during the turn)
+        trav = np.linalg.norm(xy[k2 - 1] - xy[k1], axis=-1)[ok_t] * 100
+        print(f"        held turn: {np.median(turned[ok_t]) / (a.t2 - a.t1 + 1.5):.1f} deg/s; pelvis moved {np.median(trav):.1f} cm "
+              f"(p90 {np.percentile(trav, 90):.1f}) during the turn; walking at the end {100 * np.mean(wk[-1][ok]):.0f} %; "
+              f"reference twist at the end {np.median(np.degrees(np.abs(ty[-1][ok]).max(-1))):.1f} deg")
+    if cfg.turn_ref and ok.any():                        # the pivot reference's twist (pelvis vs foot) and the steps taken
+        st_n = [np.sum(np.diff(wk[k1:, i].astype(int)) == 1) for i in np.where(ok)[0]]
+        print(f"        reference twist at the end |w| max median {np.median(np.degrees(np.abs(ty[-1][ok]).max(-1))):4.1f} deg; "
+              f"walking at the end {100 * np.mean(wk[-1][ok]):.0f} %; time walking in the turn {np.median(np.sum(wk[k1:k2][:, ok], 0)) * dt:.1f} s")

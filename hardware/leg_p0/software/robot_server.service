@@ -1,4 +1,5 @@
-# Optional: start the phone app's server when the Pi boots. Replace USER with the Pi's login name (three places).
+# Start the phone app's server when the Pi boots. From the PC, scripts/pi_service.sh installs this unit with the user
+# and paths filled in (and restarts it). By hand: replace USER with the Pi's login name (three places), then
 #   sudo cp ~/slender-biped/hardware/leg_p0/software/robot_server.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now robot_server
 # Logs: journalctl -u robot_server -f      Stop: sudo systemctl stop robot_server

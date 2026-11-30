@@ -249,6 +249,26 @@ class EnvConfig:
     turn_go: float = 0.05
     turn_yaw: bool = False
     turn_yaw_scale: float = 1.0        # the turning reference's D = turn_yaw_scale x cmd wz x the step time
+    # 2026-11-28 round 32: the pivot turn (a separate turning policy; operator: on one leg, the hip yaw turns the body
+    # and carries the lifted leg over). In-place steps (walk_state; the table's zero-speed row) with per-leg hip-yaw
+    # offsets w (the pelvis's yaw relative to that foot). At each reference lift-off: the stance leg's target becomes
+    # w + the remaining turn (clipped to +-turn_ref_max), the lifted leg's 0. Both move there during the swing (done by
+    # turn_ref_frac of it), so the body turns on the stance foot and the lifted foot turns with it; the next step
+    # unwinds the twisted leg. A turn of up to turn_ref_max takes two steps; the clock runs while a leg is still
+    # twisted. The remaining turn is the heading command's corrective rate / heading_gain (heading_cmd).
+    turn_ref: bool = False
+    turn_ref_max: float = 0.26         # rad: the most a step turns, and the most a leg is twisted
+    turn_ref_frac: float = 0.8
+    turn_ref_db: float = 0.03          # rad: a smaller remaining turn turns nothing
+    # 2026-11-28 round 33: the pair turn (robot, z12_p: left turns worked when the left leg stood first; right turns
+    # pivoted on the left leg too and swung the right foot back; the second step stepped forward). A turn of theta =
+    # 2 |cmd wz| (8-15 deg) is two steps with the inside leg standing first: left turns lift the right foot first
+    # (phase 0), right turns the left (phase pi). Step 1 (on the inside leg): its hip turns the pelvis by theta/2 while
+    # the outside foot turns by theta/2 the other way relative to the pelvis, so it lands pointing to the new heading.
+    # Step 2 (on the outside leg): its hip turns the pelvis by the other theta/2 while the inside foot comes back to the
+    # stance pose. Both hips end straight, the feet side by side (turning in place). While the command lasts the pairs
+    # repeat (each adds theta to the target heading the policy sees); the clock runs while a pair is unfinished.
+    turn_ref2: bool = False
     cmd_resample_s: tuple = (3.0, 6.0)
     cmd_vx_slew: float = 0.0           # m/s^2: the forward command the policy sees (and the reference uses) ramps toward
                                        # the sampled one at this rate (0 = jumps); from rest the first steps are short
@@ -527,6 +547,7 @@ class SlenderBipedEnv(Env):
         self._anc_mask = jp.array([1.0 if any(j.endswith(x) for x in cfg.ref_anchor) else 0.0 for j in self.joints])
         self._leg_mask = jp.array([[1.0 if j.startswith(sd) else 0.0 for j in self.joints] for sd in ("L_", "R_")])
         self._yaw_mask = jp.array([1.0 if j.endswith("hip_yaw") else 0.0 for j in self.joints])
+        self._yaw_leg = jp.array([[1.0 if j == f"{sd}_hip_yaw" else 0.0 for j in self.joints] for sd in "LR"])
         self._swing_frac = (float(np.mean(np.asarray(self.ref["stance"])[-1, :, 0] < 0.5))
                             if self.ref is not None else 0.2) or 0.2
         self._bank = None
@@ -758,7 +779,7 @@ class SlenderBipedEnv(Env):
             q_off=q_off, drag_x0=qpos[0:2], drag_dir=jp.array([jp.cos(yaw), jp.sin(yaw)]),
             drag_k=c.drag_back * jax.random.uniform(jax.random.fold_in(kb3, 9), ()),
             phase=ph0, pre_t=jp.array(0, jp.int32), hold_n=hold_n,
-            walking=jp.array(False), yaw_o=jp.array(0.0), anc=jp.zeros(self.nj), anc_w=jp.zeros(2), anc_st=jp.ones(2, bool), vj=jp.array(1.0),
+            walking=jp.array(False), yaw_o=jp.array(0.0), tyaw=jp.zeros(2), ttgt=jp.zeros(2), tamt=jp.array(0.0), anc=jp.zeros(self.nj), anc_w=jp.zeros(2), anc_st=jp.ones(2, bool), vj=jp.array(1.0),
             serr=jp.zeros(self.nj), serr_st=jp.ones(2, bool),
             air_time=jp.zeros(2), gate_held=jp.array(0, jp.int32),
             imu_off=jp.array(c.imu_tilt_bias, dtype=float) + c.dr_imu_tilt * jax.random.uniform(jax.random.fold_in(kb3, 7), (2,), minval=-1.0, maxval=1.0),
@@ -832,10 +853,27 @@ class SlenderBipedEnv(Env):
         phase_next = jp.mod(state.info["phase"] + 2 * jp.pi * c.gait_hz * c.ctrl_dt, 2 * jp.pi)
         walking0 = state.info["walking"]
         walking_next = walking0
+        tamt, head2 = state.info["tamt"], state.info["heading"]
+        if c.turn_ref2:                                      # round 33: start a pair (see turn_ref2)
+            wz_g = state.info["cmd_goal"][2]
+            tdir = jp.where(jp.abs(wz_g) > 1e-3, jp.sign(wz_g), 0.0)
+            untw = (jp.all(jp.abs(state.info["tyaw"]) < 0.01) & jp.all(jp.abs(state.info["ttgt"]) < 0.01)
+                    & (jp.abs(tamt) < 1e-6))
+            u0 = jp.where(tdir > 0, 0.0, 0.5)                # left: the right foot lifts first (phase 0); right: pi
+            cross = jp.mod(state.info["phase"] / (2 * jp.pi) - u0, 1.0) > jp.mod(phase_next / (2 * jp.pi) - u0, 1.0)
+            start = (tdir != 0) & untw & (~walking0 | cross)
+            th = tdir * 2.0 * jp.abs(wz_g)
+            tamt = jp.where(start, th, jp.where(tdir == 0, 0.0, tamt))
+            head2 = jp.where(start, head2 + th, head2)
+            phase_next = jp.where(start & ~walking0, 2 * jp.pi * u0, phase_next)
         if c.walk_state:                                     # round 27: the clock runs only while walking
             go_ = jp.linalg.norm(state.info["cmd"][:2]) > 1e-3   # not the heading correction (cmd[2])
-            if c.turn_prob > 0:                              # round 29: ... unless it is a turn
+            if c.turn_ref2:                                  # round 33: a pair pending or unfinished
+                go_ = go_ | (jp.abs(tamt) > 1e-6) | jp.any(jp.abs(state.info["tyaw"]) > 0.01) | jp.any(jp.abs(state.info["ttgt"]) > 0.01)
+            elif c.turn_prob > 0:                            # round 29: ... unless it is a turn
                 go_ = go_ | (jp.abs(state.info["cmd"][2]) > c.turn_go)
+            if c.turn_ref:                                   # round 32: ... or a leg is still twisted
+                go_ = go_ | jp.any(jp.abs(state.info["tyaw"]) > 0.02) | jp.any(jp.abs(state.info["ttgt"]) > 0.02)
             wu0, wu1 = state.info["phase"] / (2 * jp.pi), phase_next / (2 * jp.pi)
             r0_ = jp.mod(wu0, 1.0) > jp.mod(wu1, 1.0)
             r5_ = jp.mod(wu0 - 0.5, 1.0) > jp.mod(wu1 - 0.5, 1.0)
@@ -868,6 +906,35 @@ class SlenderBipedEnv(Env):
             rate = c.turn_yaw_scale * wz_max * t_step / (float(self._swing_frac) / c.gait_hz) * c.ctrl_dt
             yaw_o = yaw_o + jp.clip(tgt - yaw_o, -rate, rate)
             q_ref = q_ref + yaw_o * self._yaw_mask
+        tyaw, ttgt = state.info["tyaw"], state.info["ttgt"]
+        if c.turn_ref and self.ref is not None:              # round 32: the pivot turn (see turn_ref)
+            st_b = st_ref.astype(bool)
+            lo_ = state.info["anc_st"] & ~st_b               # a leg lifting off this tick
+            err = state.info["cmd"][2] / c.heading_gain
+            err = jp.where(jp.abs(err) < c.turn_ref_db, 0.0, jp.clip(err, -c.turn_ref_max, c.turn_ref_max))
+            for ls_, ts_ in ((0, 1), (1, 0)):                # ls_ lifts off, ts_ stands
+                ttgt = jp.where(lo_[ls_] & st_b[ts_], ttgt.at[ls_].set(0.0).at[ts_].set(
+                                     jp.clip(tyaw[ts_] + err, -c.turn_ref_max, c.turn_ref_max)), ttgt)
+            sw_dur = float(self._swing_frac) / c.gait_hz * c.turn_ref_frac
+            rate = (c.turn_ref_max + 0.1) / sw_dur * c.ctrl_dt
+            single = st_b[0] ^ st_b[1]
+            tyaw = jp.where(single, tyaw + jp.clip(ttgt - tyaw, -rate, rate), tyaw)
+            # w is the pelvis's yaw relative to the foot: the left hip yaw joint turns the foot +, the right one -
+            q_ref = q_ref + (-tyaw[0]) * self._yaw_leg[0] + tyaw[1] * self._yaw_leg[1]
+        if c.turn_ref2 and self.ref is not None:             # round 33: the pair turn's hip yaws (see turn_ref2)
+            st_b = st_ref.astype(bool)
+            lo_ = state.info["anc_st"] & ~st_b
+            half = 0.5 * tamt
+            for ls_, ts_ in ((0, 1), (1, 0)):                # ls_ lifts off, ts_ stands
+                ev_ = lo_[ls_] & st_b[ts_]
+                inside = (tamt > 0) if ts_ == 0 else (tamt < 0)     # standing on the inside leg: step 1
+                tg_ = jp.where(inside, ttgt.at[ts_].set(half).at[ls_].set(-half), ttgt.at[ts_].set(0.0).at[ls_].set(0.0))
+                ttgt = jp.where(ev_, tg_, ttgt)
+                tamt = jp.where(ev_ & inside, 0.0, tamt)
+            sw_dur = float(self._swing_frac) / c.gait_hz * c.turn_ref_frac
+            rate = (c.turn_ref_max + 0.1) / sw_dur * c.ctrl_dt
+            tyaw = jp.where(st_b[0] ^ st_b[1], tyaw + jp.clip(ttgt - tyaw, -rate, rate), tyaw)
+            q_ref = q_ref + (-tyaw[0]) * self._yaw_leg[0] + tyaw[1] * self._yaw_leg[1]
         anc, anc_w, anc_st = state.info["anc"], state.info["anc_w"], state.info["anc_st"]
         q_tab = q_ref if self.ref is not None else None
         if c.ref_anchor and self.ref is not None:            # round 27: the reference re-anchored to the legs
@@ -1016,7 +1083,7 @@ class SlenderBipedEnv(Env):
                   state.info["ring"]), jp.arange(self.n_sub))
 
         info = dict(state.info)
-        info.update(serr=serr, serr_st=serr_st, walking=walking_next, anc=anc, anc_w=anc_w, anc_st=anc_st, yaw_o=yaw_o)
+        info.update(serr=serr, serr_st=serr_st, walking=walking_next, anc=anc, anc_w=anc_w, anc_st=anc_st, yaw_o=yaw_o, tyaw=tyaw, ttgt=ttgt, tamt=tamt, heading=head2)
         if self.ref is not None:
             info["vj"] = vj
         info["ring"] = rs
@@ -1321,7 +1388,7 @@ class SlenderBipedEnv(Env):
         yaw_now = jp.arctan2(2 * (quat[0] * quat[3] + quat[1] * quat[2]), 1 - 2 * (quat[2] ** 2 + quat[3] ** 2))
         if c.heading_cmd:
             # sampled wz becomes a heading offset; the command the policy sees is the corrective yaw rate
-            info["heading"] = jp.where(resample, yaw_now + new_cmd[2] * 2.0, info["heading"])
+            info["heading"] = jp.where(resample, yaw_now + new_cmd[2] * (0.0 if c.turn_ref2 else 2.0), info["heading"])
             err = jp.mod(info["heading"] - yaw_now + jp.pi, 2 * jp.pi) - jp.pi
             info["cmd"] = info["cmd"].at[2].set(jp.clip(c.heading_gain * err, -c.heading_clip, c.heading_clip))
         info["cmd_timer"] = jp.where(resample, self._steps(k_ct, c.cmd_resample_s), info["cmd_timer"])

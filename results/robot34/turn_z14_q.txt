@@ -1,0 +1,63 @@
+== standing pose
+z14_q: fell 0/16; action_scale [14.3 14.3 14.3 14.3 14.3 14.3 14.3 14.3 14.3 14.3] deg
+   L_hip_yaw      action +0.67  target    9.6  q   +9.7 deg  (seen q-target +0.1)
+   L_hip_roll     action -0.10  target   -1.4  q   -2.4 deg  (seen q-target -1.0)
+   L_hip_pitch    action -0.28  target   12.0  q  +11.2 deg  (seen q-target -0.8)
+   L_knee         action -0.68  target   22.2  q  +24.7 deg  (seen q-target +2.5)
+   L_ankle_roll   action +0.13  target    1.9  q   +2.8 deg  (seen q-target +0.9)
+   R_hip_yaw      action +0.28  target    4.0  q   +3.8 deg  (seen q-target -0.3)
+   R_hip_roll     action +0.49  target    7.0  q   +6.4 deg  (seen q-target -0.6)
+   R_hip_pitch    action -0.06  target   15.1  q  +14.8 deg  (seen q-target -0.3)
+   R_knee         action -0.30  target   27.7  q  +28.8 deg  (seen q-target +1.1)
+   R_ankle_roll   action -0.41  target   -5.9  q   -5.1 deg  (seen q-target +0.8)
+   IMU-seen pitch 1.8 roll -1.6 | true pelvis pitch 1.9 roll -1.5
+z12_p: fell 0/16; action_scale [14.3 14.3 14.3 14.3 14.3 14.3 14.3 14.3 14.3 14.3] deg
+   L_hip_yaw      action +0.38  target    5.5  q   +4.8 deg  (seen q-target -0.6)
+   L_hip_roll     action +0.34  target    4.4  q   +4.0 deg  (seen q-target -0.4)
+   L_hip_pitch    action +0.25  target   19.7  q  +19.8 deg  (seen q-target +0.1)
+   L_knee         action -0.32  target   27.7  q  +29.3 deg  (seen q-target +1.6)
+   L_ankle_roll   action -0.09  target   -0.7  q   -1.0 deg  (seen q-target -0.2)
+   R_hip_yaw      action +0.31  target    3.5  q   +3.3 deg  (seen q-target -0.2)
+   R_hip_roll     action +0.28  target    4.6  q   +3.5 deg  (seen q-target -1.1)
+   R_hip_pitch    action +0.06  target   16.7  q  +16.5 deg  (seen q-target -0.2)
+   R_knee         action -0.53  target   24.3  q  +26.0 deg  (seen q-target +1.8)
+   R_ankle_roll   action -0.16  target   -2.8  q   -2.3 deg  (seen q-target +0.4)
+   IMU-seen pitch -2.5 roll 1.4 | true pelvis pitch -2.5 roll 1.3
+== gated
+turn z14_q vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  58.8 deg (p10  46.1, p90  75.0; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end  8.4 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  -1.5 p95  +9.9 deg
+        hip yaw at the end: |L|, |R| median 10.9,  5.1 deg
+        held turn: 5.1 deg/s; pelvis moved 9.7 cm (p90 12.3) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 /  94 /  94 %  (walk / turn / walk) | turned  47.0 deg (p10  18.4, p90  60.4; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 10.6 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  -1.8 p95  +9.7 deg
+        hip yaw at the end: |L|, |R| median  5.0, 10.5 deg
+        held turn: 4.1 deg/s; pelvis moved 10.7 cm (p90 13.5) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+turn z14_q vx 0.0 heading 15 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  71.7 deg (p10  52.0, p90  89.0; asked 15) | then walked -0.1 cm in 1.5 s, heading error at the end 12.7 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  -3.2 p95  +9.9 deg
+        hip yaw at the end: |L|, |R| median 10.8,  5.0 deg
+        held turn: 6.2 deg/s; pelvis moved 10.6 cm (p90 12.5) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 / 100 /  94 %  (walk / turn / walk) | turned  54.6 deg (p10  27.0, p90  71.5; asked 15) | then walked -0.1 cm in 1.5 s, heading error at the end 10.3 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  -3.3 p95  +9.6 deg
+        hip yaw at the end: |L|, |R| median  4.8, 10.1 deg
+        held turn: 4.8 deg/s; pelvis moved 12.3 cm (p90 14.5) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+turn z14_q vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  52.6 deg (p10  41.1, p90  81.4; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end  9.7 deg | yaw drift in the first walk  -0.3 deg
+        hip yaw during the turn: p5  -1.4 p95  +9.7 deg
+        hip yaw at the end: |L|, |R| median 10.7,  4.9 deg
+        held turn: 4.6 deg/s; pelvis moved 9.1 cm (p90 12.2) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 /  94 /  94 %  (walk / turn / walk) | turned  50.6 deg (p10  17.4, p90  71.6; asked 12) | then walked  0.0 cm in 1.5 s, heading error at the end 10.7 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  -1.4 p95  +9.4 deg
+        hip yaw at the end: |L|, |R| median  4.9,  9.8 deg
+        held turn: 4.4 deg/s; pelvis moved 7.2 cm (p90 10.5) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+== gate-free
+turn z14_q vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  59.9 deg (p10  43.7, p90  76.2; asked 12) | then walked  0.0 cm in 1.5 s, heading error at the end  7.1 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  -1.1 p95  +9.7 deg
+        hip yaw at the end: |L|, |R| median  4.3, 10.8 deg
+        held turn: 5.2 deg/s; pelvis moved 8.9 cm (p90 12.5) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 / 100 / 100 %  (walk / turn / walk) | turned  48.0 deg (p10  39.4, p90  67.3; asked 12) | then walked -0.0 cm in 1.5 s, heading error at the end  9.8 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  -1.3 p95  +9.7 deg
+        hip yaw at the end: |L|, |R| median 10.8,  4.6 deg
+        held turn: 4.2 deg/s; pelvis moved 10.8 cm (p90 14.5) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg

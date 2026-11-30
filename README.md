@@ -16,7 +16,7 @@
 <td valign="top"><img src="assets/photos/onboard_back_side.jpg" width="180" alt="The robot from behind and to the side"></td>
 </tr>
 <tr><td colspan="4"><sub>2026-11-28: untethered, carrying its own battery and computer (a Raspberry Pi) on the hip plate, torso shell
-off. It walks forward with <code>z9_a5m</code> and <code>z9_as5</code>, driven from a phone over Wi-Fi (§19).</sub></td></tr>
+off. It walks forward with <code>z9_a5m</code> and <code>z9_as5</code> and turns left with <code>z14_p</code>, driven from a phone over Wi-Fi (§19).</sub></td></tr>
 </table>
 
 ### Where this project stands, and the pivot to ankles
@@ -1463,15 +1463,20 @@ torso-and-head model, trained to start and stop on command
 |---|---|
 | **`z9_a5m --vx 0.02 --act-lpf 0.7`** | 8 trials: 5 ended standing after 23–43 s of walking, 3 fell (after 2, 23 and 43 s). Starts and stops on command |
 | **`z9_as5 --vx 0.02 --act-lpf 0.7`** | 1 trial: 39 s of walking, ended standing; as good as `z9_a5m` in the operator's trials. `z9_a5m` plus round 27's reward-only anchoring of the hip pitch and knee and staggered starting stances |
+| **`z12_p` (left turns)** | a separate turning policy (round 32, [results/robot32/NOTES.md](results/robot32/NOTES.md)): in-place steps where the standing leg's hip turns the body and carries the lifted leg around. **Left turns work** (2026-11-28, phone app, settle gate on): about 10–20° per press, repeatedly. Right turns don't: they also stood on the left leg and swung the right foot backward. Each turn also stepped the robot forward a little. Its successor (round 33) mirrors the turn for the right side and turns in place |
+| **`z14_p` (left turns), settle gate off** | round 34 ([results/robot34/NOTES.md](results/robot34/NOTES.md)): z12_p fine-tuned on the pair turn (the inside leg turns the body half way and lands the outside foot turned, then the outside leg turns the rest). **The best left turn so far** (2026-11-29, phone app beside z9_a5m, **settle gate OFF**): it turns left repeatedly from the starting stance, up to three full 360° turns in one trial, on a tighter radius than `z13_p`; the robot walked, turned 180° and walked back. Right turns fall within 3–4 steps (the left foot lands after the pivot and the robot falls left). Turning from a stance where a walk stopped is unreliable. With the gate on it falls on every turn: the body pitches ~10° forward at lift-off, past the gate's 6°, and the gate holds the robot on one foot |
 
 The falls come on the first steps after a start, while stopping, and now and then from a steady walk. In the logs the
 swing knee comes down 0.1–0.2 s late, so the foot lands late and the body rolls toward it.
 
-**Turning doesn't work yet.** The turning policies (`z9_t3`, `z9_t4`) reached a 45° turn in half the trials at best.
+**Turning works to the left so far, with its own policy (`z14_p` with the settle gate off, before it `z12_p`; table above).** The earlier turning policies
+(`z9_t3`, `z9_t4`), trained on top of the walkers, reached a 45° turn in half the trials at best.
 Their in-place steps lift the foot as high as walking steps and swing each hip about 15°. Round 31 retrained forward
 walking and turning on a model of this body (`z11_*`). They were better in simulation, but on the robot `z11_ft` fell
-in all 7 trials ([results/robot31/NOTES.md](results/robot31/NOTES.md)). Next: separate policies for turning, with
-smaller steps.
+in all 7 trials ([results/robot31/NOTES.md](results/robot31/NOTES.md)). A separate turning policy on its own
+reference (round 32: on one leg, the hip turns the body and carries the lifted leg around) made left turns work. The
+runner now switches between the walker and the turning policy at rest points, and the phone app drives both. Round 34's `z14_p`, on the pair-turn reference, turns left on a tighter radius and repeatedly (three
+full turns in one trial) once the settle gate is off.
 
 ## Limitations and next steps
 

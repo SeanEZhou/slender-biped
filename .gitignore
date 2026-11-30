@@ -328,3 +328,6 @@ electronics/
 
 # phone photos straight off the camera (full size, with EXIF): only cropped, stripped copies go in assets/photos
 /IMG*.jpg
+
+# 2026-11-29: pose-page keyframes and recordings (robot data with free-text notes; pull them, commit only by choice)
+hardware/leg_p0/software/keyframes/

@@ -15,7 +15,7 @@ RS=(rsync -az --prune-empty-dirs
     --exclude '__pycache__/' --exclude '*.pyc'
     --exclude '*.mkv' --exclude '*.mp4' --exclude '*.avi' --exclude '*.mov' --exclude '*.gif'
     --exclude '*_frames.csv' --exclude '*_sheet.jpg' --exclude '*.csv' --exclude 'ex_*.json'
-    --exclude 'video_test_*' --exclude 'robotvid/')
+    --exclude 'video_test_*' --exclude 'robotvid/' --exclude 'keyframes/')
 
 ssh "$HOST" "mkdir -p $DEST/runs $DEST/results $DEST/hardware/leg_p0 $DEST/hardware/imu"
 "${RS[@]}" slender_biped models scripts "$HOST:$DEST/"

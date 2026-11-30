@@ -149,17 +149,18 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
   <div class="row">
     <button class="btn" id="left" disabled><span>
       <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M14.5 5 7.5 12l7 7"/><path d="M20 12a8 8 0 1 1-2.4-5.7" opacity=".55"/></svg>
-      LEFT<small>45&deg;</small></span></button>
+      LEFT<small id="leftHint">TURN</small></span></button>
     <button class="btn fwd" id="fwd" disabled><span>
       <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M5 14l7-7 7 7"/><path d="M5 20l7-7 7 7" opacity=".55"/></svg>
       <b id="fwdLabel" style="font-weight:inherit">FORWARD</b><small id="fwdHint">TAP</small></span></button>
     <button class="btn" id="right" disabled><span>
       <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M9.5 5l7 7-7 7"/><path d="M4 12a8 8 0 1 0 2.4-5.7" opacity=".55"/></svg>
-      RIGHT<small>45&deg;</small></span></button>
+      RIGHT<small id="rightHint">TURN</small></span></button>
   </div>
   <div class="mini">
     <button class="btn" id="abort" disabled><span>ABORT</span></button>
     <button class="btn" id="logBtn"><span>LOG</span></button>
+    <button class="btn" id="poseBtn"><span>POSE</span></button>
   </div>
 </div>
 
@@ -168,8 +169,10 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
     <h2>SETTINGS</h2>
     <label>ROBOT ADDRESS</label>
     <input id="host" inputmode="url" autocomplete="off" spellcheck="false" placeholder="robot-ip:8765">
-    <label>POLICY</label>
+    <label>WALKING POLICY</label>
     <select id="policy"></select>
+    <label>TURNING POLICY</label>
+    <select id="tpol"></select>
     <label>SETTLE GATE</label>
     <select id="gate"><option value="on">ON (as trained)</option><option value="off">OFF (gate-free)</option></select>
     <div class="two">
@@ -178,8 +181,9 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
     </div>
     <label>TOKEN (OPTIONAL)</label>
     <input id="token" autocomplete="off" spellcheck="false" placeholder="only if the server has --token">
-    <div class="hint" id="hint">Turning works with the turning policies (z9_t3, z9_t4, z11_ft). Settings apply at the next STAND UP.</div>
+    <div class="hint" id="hint">FORWARD / LEFT / RIGHT: tap to keep it on (tap again to stop), or hold to move only while held. Between walking and turning the robot stops and settles, then switches policy. Settings apply at the next STAND UP.</div>
     <button class="btn" id="release"><div class="hold" id="relHold"></div><span>HOLD TO RELEASE TORQUE</span></button>
+    <button class="btn" id="shutdown"><div class="hold" id="offHold"></div><span>HOLD 3 S TO SHUT DOWN THE PI</span></button>
     <button class="btn" id="close"><span>DONE</span></button>
   </div>
 </div>
@@ -197,6 +201,7 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
   const cfg = {
     host: store.get("host", sameOrigin ? location.host : ""),
     policy: store.get("policy", "z9_a5m"),
+    tpol: store.get("tpol", "z12_p"),
     vx: store.get("vx", "0.02"),
     lpf: store.get("lpf", "0.7"),
     gate: store.get("gate", "on"),
@@ -236,8 +241,8 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
     render();
   }
 
-  const LABEL = { idle: "STAND UP", holding: "STAND UP", released: "STAND UP", fault: "STAND UP", starting: "MOVING...",
-                  ready: "ACTIVATE", engaged: "TERMINATE", busy: "WORKING...", offline: "OFFLINE" };
+  const LABEL = { idle: "STAND UP", holding: "STAND UP", released: "STAND UP", fault: "STAND UP", starting: "MOVING...", zeroing: "HOLD STILL",
+                  ready: "ACTIVATE", engaged: "TERMINATE", busy: "WORKING...", offline: "OFFLINE", shutdown: "SHUT DOWN" };
   function render() {
     const st = S.state || "offline";
     document.body.classList.toggle("live", st === "engaged");
@@ -254,39 +259,43 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
     $("log").textContent = (S.lines || []).join("\n");
     const main = $("main");
     $("mainLabel").textContent = LABEL[st] || st.toUpperCase();
-    main.disabled = !online || busy || st === "starting" || st === "busy";
+    main.disabled = !online || busy || st === "starting" || st === "zeroing" || st === "busy" || st === "shutdown";
     main.classList.toggle("armed", st === "ready");
     const eng = online && st === "engaged";
-    $("fwd").disabled = !eng;
+    $("fwd").disabled = !(eng && S.walks !== false);
     $("left").disabled = $("right").disabled = !(eng && S.turns);
-    $("abort").disabled = !(online && (st === "ready" || st === "starting"));
-    // the server ended the walk (lost signal, stop, fall) or the policy is off: the toggle goes off, it never restarts it
-    if (walkHeld && (!eng || (!S.walking && performance.now() - walkOnT > 1500))) stopWalk(false);
-    $("fwd").classList.toggle("down", walkHeld);
-    $("fwdLabel").textContent = walkHeld ? "STOP" : "FORWARD";
-    $("fwdHint").textContent = walkHeld ? "WALKING" : "TAP";
+    $("abort").disabled = !(online && (st === "ready" || st === "starting" || st === "zeroing"));
+    // the server ended the mode (lost signal, stop, fall) or the policy is off: the button goes off, never restarts it
+    if (mode !== "stop" && (!eng || (S.mode === "stop" && performance.now() - modeT > 1500))) setMode("stop", false);
+    for (const [id, m] of [["fwd", "fwd"], ["left", "left"], ["right", "right"]]) $(id).classList.toggle("down", mode === m);
+    $("fwdLabel").textContent = mode === "fwd" ? "STOP" : "FORWARD";
+    $("fwdHint").textContent = mode === "fwd" ? "WALKING" : "TAP / HOLD";
+    $("leftHint").textContent = mode === "left" ? "TURNING" : "TURN";
+    $("rightHint").textContent = mode === "right" ? "TURNING" : "TURN";
     if (S.policies && $("policy").options.length !== S.policies.length) fillPolicies();
   }
 
   function fillPolicies() {
-    const sel = $("policy");
-    sel.innerHTML = "";
+    const sel = $("policy"), ts = $("tpol");
+    sel.innerHTML = ""; ts.innerHTML = "";
+    const none = document.createElement("option"); none.value = ""; none.textContent = "none"; ts.appendChild(none);
     for (const p of S.policies) {
       const o = document.createElement("option");
-      o.value = p.name; o.textContent = p.name + (p.turns ? "  (walk + turn)" : "  (walk)");
+      o.value = p.name; o.textContent = p.name + (p.pivot ? "  (turns only)" : p.turns ? "  (walk + turn)" : "  (walk)");
       sel.appendChild(o);
+      if (p.pivot) { const t = document.createElement("option"); t.value = p.name; t.textContent = p.name; ts.appendChild(t); }
     }
     if (![...sel.options].some(o => o.value === cfg.policy) && sel.options.length) {
-      const t = S.policies.find(p => p.turns) || S.policies[0];
-      cfg.policy = t.name; store.set("policy", cfg.policy);
+      cfg.policy = sel.options[0].value; store.set("policy", cfg.policy);
     }
-    sel.value = cfg.policy;
+    if (![...ts.options].some(o => o.value === cfg.tpol)) { cfg.tpol = ""; store.set("tpol", ""); }
+    sel.value = cfg.policy; ts.value = cfg.tpol;
   }
 
   async function act(cmd, body) {
     busy = true; render();
     try {
-      const j = await api(cmd, body || {}, cmd === "release" ? 30000 : 4000);
+      const j = await api(cmd, body || {}, cmd === "release" || cmd === "shutdown" ? 30000 : 4000);
       S = j; online = true;
       if (!j.ok && j.msg) S.msg = j.msg;
     } catch (e) { S.msg = "Command failed: " + e.message; }
@@ -297,38 +306,56 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
     buzz(25);
     const st = S.state;
     if (st === "ready") act("engage");
-    else if (st === "engaged") { stopWalk(); act("stop"); }
-    else act("start", { run: cfg.policy, vx: parseFloat(cfg.vx) || 0.02, act_lpf: parseFloat(cfg.lpf) || 0.7, gate: cfg.gate !== "off" });
+    else if (st === "engaged") { setMode("stop"); act("stop"); }
+    else act("start", { run: cfg.policy, turn_run: cfg.tpol, vx: parseFloat(cfg.vx) || 0.02, act_lpf: parseFloat(cfg.lpf) || 0.7, gate: cfg.gate !== "off" });
   });
   $("abort").addEventListener("click", () => { buzz(25); act("stop"); });
 
-  // FORWARD: tap to walk, tap again to stop. While walking the app repeats the command every 0.25 s: the dead-man the
-  // server checks (0.7 s without one -> it stops the walk), so a lost phone or Wi-Fi still stops the robot
-  let walkHeld = false, walkTimer = null, walkOnT = 0;
-  function startWalk() {
-    if ($("fwd").disabled || walkHeld) return;
-    walkHeld = true; walkOnT = performance.now(); buzz(15);
-    const send = () => api("forward", { on: true }, 900).catch(() => {});
-    send(); walkTimer = setInterval(send, 250); render();
-  }
-  function stopWalk(tell = true) {
-    if (!walkHeld) return;
-    walkHeld = false; clearInterval(walkTimer);
-    if (tell) api("forward", { on: false }, 1500).catch(() => {});
+  // FORWARD / LEFT / RIGHT are modes: a tap keeps the mode on until it is tapped again (or another one is chosen); a
+  // press held longer than HOLD_MS moves only while held. While a mode is on the app repeats it every 0.25 s: the
+  // dead-man the server checks (0.7 s without one -> it stops), so a lost phone or Wi-Fi still stops the robot.
+  const HOLD_MS = 400;
+  let mode = "stop", modeTimer = null, modeT = 0;
+  function setMode(m, tell = true) {
+    if (m === mode) return;
+    mode = m; modeT = performance.now(); clearInterval(modeTimer); modeTimer = null;
+    if (tell) {
+      const send = () => api("move", { mode: m }, 900).catch(() => {});
+      send();
+      if (m !== "stop") modeTimer = setInterval(send, 250);
+    }
     render();
   }
-  $("fwd").addEventListener("click", e => { e.preventDefault(); if (walkHeld) { buzz(15); stopWalk(); } else startWalk(); });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) stopWalk(); });
-  window.addEventListener("blur", stopWalk);
-
-  for (const side of ["left", "right"]) {
-    $(side).addEventListener("click", () => { buzz(20); act("turn", { side }); });
+  for (const [id, m] of [["fwd", "fwd"], ["left", "left"], ["right", "right"]]) {
+    const b = $(id);
+    let downT = 0, wasOn = false;
+    b.addEventListener("pointerdown", e => {
+      e.preventDefault(); if (b.disabled) return;
+      b.setPointerCapture(e.pointerId); downT = performance.now(); wasOn = mode === m;
+      buzz(15); if (!wasOn) setMode(m);
+    });
+    const up = () => {
+      if (!downT) return;
+      const held = performance.now() - downT >= HOLD_MS; downT = 0;
+      if (held || wasOn) { if (mode === m) { buzz(15); setMode("stop"); } }     // hold released, or a tap on an active mode
+    };
+    b.addEventListener("pointerup", up);
+    b.addEventListener("pointercancel", up);
   }
+  const allStop = () => setMode("stop");
+  document.addEventListener("visibilitychange", () => { if (document.hidden) allStop(); });
+  window.addEventListener("blur", allStop);
+
   $("logBtn").addEventListener("click", () => $("msg").classList.toggle("open"));
+  // 2026-11-29: the POSE page (jog / hand-guide the servos, keyframes); only while no policy runs
+  $("poseBtn").addEventListener("click", () => {
+    if (["starting", "ready", "zeroing", "engaged"].includes(S.state)) { S.msg = "Stop the policy (TERMINATE) before posing."; render(); return; }
+    location.href = "pose.html";
+  });
   document.addEventListener("contextmenu", e => e.preventDefault());
 
   // settings
-  const fields = { host: "host", policy: "policy", vx: "vx", lpf: "lpf", gate: "gate", token: "token" };
+  const fields = { host: "host", policy: "policy", tpol: "tpol", vx: "vx", lpf: "lpf", gate: "gate", token: "token" };
   $("gear").addEventListener("click", () => {
     for (const [k, id] of Object.entries(fields)) $(id).value = cfg[k];
     $("sheet").classList.add("open");
@@ -337,20 +364,24 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
     for (const [k, id] of Object.entries(fields)) { cfg[k] = $(id).value.trim(); store.set(k, cfg[k]); }
     $("sheet").classList.remove("open"); fails = 0; poll();
   });
-  // release torque: hold 1.5 s (the robot goes limp)
-  let relT = null, relStart = 0;
-  const rel = $("release");
-  rel.addEventListener("pointerdown", e => {
-    e.preventDefault(); rel.setPointerCapture(e.pointerId); relStart = performance.now();
-    relT = setInterval(() => {
-      const f = Math.min((performance.now() - relStart) / 1500, 1);
-      $("relHold").style.width = (f * 100) + "%";
-      if (f >= 1) { clearInterval(relT); relT = null; $("relHold").style.width = "0"; buzz([40, 60, 40]);
-        $("sheet").classList.remove("open"); act("release"); }
-    }, 30);
-  });
-  const relCancel = () => { if (relT) { clearInterval(relT); relT = null; } $("relHold").style.width = "0"; };
-  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => rel.addEventListener(ev, relCancel));
+  // hold-to buttons: release torque (1.5 s, the robot goes limp); shut down the Pi (3 s: torque off, then poweroff)
+  function holdButton(id, barId, ms, fire) {
+    let T = null, t0 = 0;
+    const b = $(id);
+    b.addEventListener("pointerdown", e => {
+      e.preventDefault(); b.setPointerCapture(e.pointerId); t0 = performance.now();
+      T = setInterval(() => {
+        const f = Math.min((performance.now() - t0) / ms, 1);
+        $(barId).style.width = (f * 100) + "%";
+        if (f >= 1) { clearInterval(T); T = null; $(barId).style.width = "0"; buzz([40, 60, 40]);
+          $("sheet").classList.remove("open"); fire(); }
+      }, 30);
+    });
+    const cancel = () => { if (T) { clearInterval(T); T = null; } $(barId).style.width = "0"; };
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, cancel));
+  }
+  holdButton("release", "relHold", 1500, () => act("release"));
+  holdButton("shutdown", "offHold", 3000, () => act("shutdown"));
 
   poll();
   setInterval(poll, 300);

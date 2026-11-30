@@ -389,6 +389,40 @@ class Imu:
         while time.time() - self.t > 0.05 and time.time() - t0 < 1.0:
             time.sleep(0.01)
 
+    def gyro_window(self, dur):
+        """The gyro samples (rad/s, sensor axes, bias removed) streamed over the next dur seconds."""
+        out, seq, t0 = [], self.seq, time.time()
+        while time.time() - t0 < dur:
+            if self.seq != seq and self.w_s is not None:
+                seq = self.seq
+                out.append(self.w_s.copy())
+            time.sleep(0.003)
+        return np.array(out) if out else np.zeros((1, 3))
+
+    def rebias_still(self, timeout=6.0, spread=math.radians(0.6), offset=math.radians(1.0)):
+        """2026-11-28: re-zero the gyro only once the robot is still. The re-zero averages 1 s, and runs that started
+        right after the stance move (the legs snapping in, the robot handled) re-zeroed during the motion: the gyro
+        then read a constant 5-13 deg/s yaw for the whole run (stand_z9_as5_20261127_212639, z9_a5m_20261128_010445)
+        and the robot fell within seconds; the retry, with nothing moving, was fine. Still = every axis' spread under
+        `spread` for 0.5 s before and after, and the reading after the re-zero within `offset` of zero.
+        Returns (ok, worst spread or offset seen, rad/s); not ok goes back to the zero from before the call (the I2C
+        IMU: the one measured at start-up; the RP2040 keeps its last re-zero)."""
+        t0, worst, b0 = time.time(), 0.0, list(getattr(self, "bias", None) or [])
+        while time.time() - t0 < timeout:
+            pre = self.gyro_window(0.5)
+            if pre.std(0).max() > spread:
+                worst = max(worst, pre.std(0).max())
+                continue
+            self.rebias()
+            post = self.gyro_window(0.5)
+            bad = max(post.std(0).max(), getattr(self, "bias_spread", 0.0))
+            if bad <= spread and np.abs(post.mean(0)).max() <= offset:
+                return True, max(bad, np.abs(post.mean(0)).max())
+            worst = max(worst, bad, np.abs(post.mean(0)).max())
+        if b0:
+            self.bias = b0
+        return False, worst
+
     def close(self):
         self._stop = True
         self.th.join(0.5)
@@ -450,14 +484,16 @@ class ImuI2C(Imu):
         return None
 
     def _measure_bias(self, n=200):
-        s, k = [0.0, 0.0, 0.0], 0
+        s, k = [], 0
         while k < n:
             r = self._read()
             if r:
-                s = [s[i] + r[3 + i] for i in range(3)]
+                s.append(r[3:])
                 k += 1
             time.sleep(self.DT)
-        return [v / n for v in s]
+        s = np.array(s)
+        self.bias_spread = float(s.std(0).max())     # rebias_still: was the robot still during the average?
+        return [float(v) for v in s.mean(0)]
 
     def _loop(self):
         r = None
@@ -609,13 +645,19 @@ class Servos:
                     break
         return q, qd
 
-    def write(self, q_rad):
+    def write(self, q_rad, only=None):
+        """only: a bool per joint, write just those. 2026-11-29: a goal-position write turns an STS3215's torque back
+        on (checked on all 10), so a joint meant to stay limp must get no goal at all."""
         self.wr.clearParam()
-        for (n, j), q in zip(self.joints.items(), q_rad):
+        for k, ((n, j), q) in enumerate(zip(self.joints.items(), q_rad)):
+            if only is not None and not only[k]:
+                continue
             c = fb.deg_to_counts(j, math.degrees(q))
             goal = [c & 0xFF, (c >> 8) & 0xFF]
             acc = self.accel if self.accel is None or np.isscalar(self.accel) else int(self.accel[n])
             self.wr.addParam(j["id"], goal if acc is None else [acc] + goal + [0, 0, 0, 0])
+        if only is not None and not any(only):
+            return
         res = self.wr.txPacket()
         if res != COMM_SUCCESS:
             raise IOError(f"sync write: {self.bus.pk.getTxRxResult(res)}")
@@ -861,6 +903,31 @@ def _step_metrics(t, q, q0, q1):
     return dict(t10=t10, t90=t90, over=max(0.0, (np.max(x) - 1.0)) * 100, err=float(np.mean(tail) - q1))
 
 
+def stand_up(bus, sv, q_goal, speed=math.radians(25), t_min=1.0, dt=0.02):
+    """2026-11-28: move to the stance as one smooth, coordinated ramp from where the legs are. Before, each servo got
+    its stance goal with the firmware's speed/acceleration limits and then torque on; on the first stand after power-on
+    (torque off) the servos ignored those limits and the legs snapped in, while later stands (torque already on)
+    moved smoothly. Now: goal = the present angle, torque on (holds still, no jump), then this loop streams a
+    smoothstep from the present pose to q_goal at 50 Hz with the run's motion registers already set (sv.set_accel),
+    every joint arriving together. speed: the average rate of the joint that moves most."""
+    for k, (n, j) in enumerate(sv.joints.items()):
+        fb.check_target(n, j, math.degrees(q_goal[k]))
+    q0, _ = sv.read()
+    for k, (n, j) in enumerate(sv.joints.items()):
+        bus.w2(j["id"], fb.ADDR["GOAL_POS"], fb.deg_to_counts(j, math.degrees(q0[k])))
+        if bus.r1(j["id"], fb.ADDR["TORQUE_ENABLE"]) != 1:
+            bus.torque(j["id"], True)
+    T = max(t_min, float(np.max(np.abs(q_goal - q0))) / speed)
+    print(f"  {np.degrees(np.max(np.abs(q_goal - q0))):.0f} deg at most, in {T:.1f} s")
+    t0 = time.perf_counter()
+    while True:
+        u = min(1.0, (time.perf_counter() - t0) / T)
+        sv.write(q0 + (u * u * (3 - 2 * u)) * (q_goal - q0))
+        if u >= 1.0:
+            return
+        time.sleep(max(0.0, t0 + (math.floor((time.perf_counter() - t0) / dt) + 1) * dt - time.perf_counter()))
+
+
 def set_motion_regs(bus, ids, accel, names):
     """Write the acceleration and goal-speed registers on every servo and read them back. 2026-11-07: a new
     hip-pitch servo was intermittently left on the slow default ramp (~400 deg/s^2) in step tests, with the other
@@ -869,6 +936,7 @@ def set_motion_regs(bus, ids, accel, names):
     for i, n in zip(ids, names):
         for _ in range(3):
             try:
+                bus.w2(i, fb.ADDR["TORQUE_LIMIT"], 1000)   # 2026-11-29: pose_tool's soft mode lowers it (RAM); runs get 100 %
                 bus.w1(i, fb.ADDR["ACCEL"], accel)
                 bus.w2(i, fb.ADDR["GOAL_SPEED"], 0)
                 if bus.r1(i, fb.ADDR["ACCEL"]) == accel and bus.r2(i, fb.ADDR["GOAL_SPEED"]) == 0:
@@ -1127,11 +1195,41 @@ def cmd_run(a):
     turn_go = float(env.get("turn_go", 0.05))
     turn_yaw = bool(env.get("turn_yaw", False)) and ref is not None
     turn_ys = float(env.get("turn_yaw_scale", 1.0))
+    # round 32 (mjx_env turn_ref): the pivot turn. At each reference lift-off the stance hip yaw takes the remaining
+    # turn (<= turn_ref_max), turned during the swing so the lifted leg comes around with the pelvis; the next step
+    # unwinds the twisted leg; the clock runs while a leg is twisted
+    # round 33 (2026-11-28): a separate turning policy (--turn-run) beside the walker (--run), switched at rest points
+    # once the body is calm (modes from the keys / the phone app: g walk, p stand, a / d turn left / right while held).
+    # Turns start with the inside leg standing (left turns lift the right foot first: phase 0; right turns phase pi);
+    # the pair turn (mjx_env turn_ref2): step 1 on the inside leg turns the pelvis theta/2 and lands the outside foot
+    # turned to the new heading, step 2 on the outside leg turns the other theta/2 and brings the inside foot back.
+    wref, tref, tpol = ref, ref, None
+    if getattr(a, "turn_run", None):
+        tpol = Policy(a.turn_run)
+        te_ = tpol.env
+        tmeta = json.loads((ROOT / "models" / f"{te_['model']}.json").read_text())
+        if tpol.n_in != pol.n_in or tmeta["joints"] != meta["joints"] or not np.allclose(tmeta["nominal_q"], q_nom) \
+                or te_.get("gait_hz") != env.get("gait_hz") or te_.get("action_scale") != env.get("action_scale") \
+                or not te_.get("ref_residual") or not (te_.get("turn_ref") or te_.get("turn_ref2")):
+            sys.exit(f"--turn-run {a.turn_run}: needs a pivot / pair-turn policy with the walker's inputs, joints, stance, "
+                     "action scale and gait clock")
+        z = np.load(ROOT / "models" / "ref" / f"{te_['ref_table']}.npz")
+        tref = {k: np.asarray(z[k]) for k in ("q", "v", "stance")}
+        print(f"turning policy {tpol.path.relative_to(ROOT)} (reference {te_['ref_table']})")
+    tenv = tpol.env if tpol is not None else env
+    pair2 = bool(tenv.get("turn_ref2", False))
+    turn_ref = (pair2 or bool(tenv.get("turn_ref", False))) and ref is not None
+    tr_max, tr_frac = float(tenv.get("turn_ref_max", 0.26)), float(tenv.get("turn_ref_frac", 0.8))
+    if a.turn_deg is None:
+        a.turn_deg = 12.0 if turn_ref else 45.0          # the pivot / pair-turn policies were trained on 8-15 deg turns
     if walk_state:
         print("walk state ON: the clock waits at its rest point while the command is 0. Keys: p = stop walking, g = walk again, "
               f"l / r = turn {a.turn_deg:.0f} deg left / right in place" + ("" if turn_on else " (this run was not trained to turn)"))
     if turn_yaw:
         print("turning reference ON (hip yaws)")
+    if turn_ref:
+        print(f"{'pair' if pair2 else 'pivot'}-turn reference ON: {a.turn_deg:.0f} deg per two steps, the inside leg standing "
+              f"first; keys a / d = keep turning left / right, l / r = one turn, p = stand" + (", g = walk" if tpol else ""))
     if anc_suf:
         print(f"reference re-anchored to the legs at each lift-off: {anc_suf}")
     gate_u = () if getattr(a, "no_gate", False) else tuple(env.get("settle_gate_u", ()))   # round 24: --no-gate, trained gated, run gate-free
@@ -1236,22 +1334,8 @@ def cmd_run(a):
 
     with Keys() as keys:
         if a.enable:
-            print("\nMoving to the stance pose (hip 16, knee 32" + (", ankles 0" if nj == 10 else "") + ")...")
-            try:
-                for n, j in sv.joints.items():
-                    fb.goto(bus, n, j, math.degrees(q_nom[sv.names.index(n)]))
-                t0 = time.time()
-                while time.time() - t0 < 5.0:
-                    q, _ = sv.read()
-                    if np.max(np.abs(q - q_nom)) < math.radians(2):
-                        break
-                    time.sleep(0.1)
-                else:
-                    print(f"  (not all joints reached the stance: worst {np.degrees(np.max(np.abs(q - q_nom))):.1f} deg off)")
-            except KeyboardInterrupt:
-                sv.torque(False)
-                sys.exit("\nCtrl-C: torque off")
-            # the fitted servo model assumes the fastest ramp the register allows (0 = a slow default on some units)
+            # the fitted servo model assumes the fastest ramp the register allows (0 = a slow default on some units);
+            # set before the stance move, which streams its own smooth ramp (stand_up)
             set_motion_regs(bus, sv.ids, a.accel, sv.names)
             if a.accel_match:                       # 2026-11-11: each servo's ramp as in the run's training model
                 pa = list(env.get("prof_acc", [0.0, 0.0])) + [None]
@@ -1264,7 +1348,20 @@ def cmd_run(a):
                 sv.set_accel(acc_j)
             else:
                 sv.set_accel(a.accel)
-            imu.rebias()                                # re-zero the gyro while it stands still
+            print("\nMoving to the stance pose (hip 16, knee 32" + (", ankles 0" if nj == 10 else "") + ")...")
+            try:
+                stand_up(bus, sv, q_nom)
+                t0 = time.time()
+                while time.time() - t0 < 3.0:
+                    q, _ = sv.read()
+                    if np.max(np.abs(q - q_nom)) < math.radians(2):
+                        break
+                    time.sleep(0.1)
+                else:
+                    print(f"  (not all joints reached the stance: worst {np.degrees(np.max(np.abs(q - q_nom))):.1f} deg off)")
+            except KeyboardInterrupt:
+                sv.torque(False)
+                sys.exit("\nCtrl-C: torque off")
             rec = start_video(a, log_path)
             print("\nRobot on its pads, standing? Keep a hand near it.\n"
                   "  Enter = ENGAGE the policy      q = abort (holds the stance pose)")
@@ -1273,6 +1370,13 @@ def cmd_run(a):
                     rec.stop(time.perf_counter())
                 print("aborted: holding the stance pose (`python biped_bench.py home --enable` or `off` to release)")
                 return
+            # the gyro re-zero happens here, once the robot is set down, not right after the stance move (it was
+            # still settling, or being carried, and the zero came out 5-13 deg/s off): rebias_still
+            print("gyro re-zero: let go of the robot and hold still...")
+            ok, sp = imu.rebias_still()
+            print(f"gyro re-zeroed (spread {math.degrees(sp):.2f} deg/s)" if ok else
+                  f"gyro: WARNING the robot was never still for the re-zero (up to {math.degrees(sp):.1f} deg/s); "
+                  "engaging anyway")
         else:
             sv.torque(False)
             rec = start_video(a, log_path)
@@ -1291,6 +1395,14 @@ def cmd_run(a):
             vx_goal = 0.0
         head_t, turning, vx_resume, yaw_o = 0.0, False, a.vx, 0.0   # round 29: target heading, l / r turn in progress
         yaw_mask = np.array([1.0 if n.endswith("hip_yaw") else 0.0 for n in sv.names])
+        yaw_leg = np.array([[1.0 if n == f"{sd}_hip_yaw" else 0.0 for n in sv.names] for sd in "LR"])
+        tyaw, ttgt, tr_st = np.zeros(2), np.zeros(2), np.ones(2, bool)   # round 32 pivot turn: per-leg twist, targets
+        tr_amt = 0.0         # rad of turn not yet given to a lift-off (round 32 / 33 turns)
+        turn_only = turn_ref and tpol is None and float(env.get("turn_prob", 0.0) or 0.0) >= 1.0   # never trained to walk
+        turn_pol = tpol if tpol is not None else (pol if turn_ref else None)
+        cur = pol                                       # the policy driving now (the walker, or the turning policy)
+        mode = "walk" if (a.vx and not a.start_still and not turn_only) else "stand"
+        single, tdir, calm_n = 0, 0, 0                  # l / r: one turn; the turn direction now; ticks of calm body
         anc, anc_w, anc_st = np.zeros(nj), np.zeros(2), np.ones(2, bool)
         anc_mask = np.array([1.0 if any(n.endswith(x) for x in anc_suf) else 0.0 for n in sv.names])
         leg_mask = np.array([[1.0 if n.startswith(sd) else 0.0 for n in sv.names] for sd in ("L_", "R_")])
@@ -1328,6 +1440,8 @@ def cmd_run(a):
                    + ["phase", "gate_held", "roll_pred", "gate_guard", "sup_on", "sup_pred_roll", "sup_pred_pitch",
                       "rec_on", "rec_u", "rec_dx", "rec_dy", "rec_side", "walking", "vx_cmd",
                       "wz_cmd", "yaw_est", "head_t", "yaw_ref",          # round 29: heading (rad) and the turning reference
+                      "tyaw_L", "tyaw_R",                                # round 32: the pivot turn's twist per leg (rad)
+                      "turn_pol",                                        # round 33: 1 while the turning policy drives
                       # 2026-11-21, for reconstructing the robot's state: the bus timing (ms after the tick's start), the
                       # IMU sample used (its number and age; every sample is in <log>_imu.csv), the raw accelerometer
                       # (g, pelvis frame, 1 g UP at rest), each servo's current (mA) and error status byte
@@ -1386,7 +1500,33 @@ def cmd_run(a):
                         head_t = yaw          # standing: as training (a zero command resets the heading), no gyro-drift turns
                     if a.vx or walk_state:
                         cmd_v[2] = float(np.clip(a.heading_gain * (head_t - yaw), -head_clip, head_clip))
-                    if turning and abs(head_t - yaw) < math.radians(a.turn_done_deg):
+                    if turn_ref:
+                        # round 33: modes. Turning: the turning policy, pairs while the mode holds (or once for l / r);
+                        # walking: the walker. A switch waits until the clock is at rest, no leg twisted, and the body
+                        # calm (gyro < --calm-w for --calm-s): the robot takes its time between the two.
+                        tw_ = tr_amt != 0.0 or bool(np.any(np.abs(tyaw) > 0.01) or np.any(np.abs(ttgt) > 0.01))
+                        calm_n = calm_n + 1 if float(np.linalg.norm(wv)) < a.calm_w else 0
+                        rest_ = not walking and not tw_ and abs(cmd_v[0]) < 1e-3 and calm_n * dt >= a.calm_s
+                        want = {"left": 1, "right": -1}.get(mode, 0) or single
+                        if want and cur is not turn_pol:
+                            vx_goal = 0.0
+                            if rest_:
+                                cur, ref = turn_pol, tref
+                                sw_frac = float(np.mean(ref["stance"][-1, :, 0] < 0.5))
+                                head_t = yaw
+                                print(f"\n  TURNING POLICY at {t_run:.2f} s")
+                        elif mode == "walk" and cur is not pol:
+                            if rest_:
+                                cur, ref = pol, wref
+                                sw_frac = float(np.mean(ref["stance"][-1, :, 0] < 0.5))
+                                head_t, vx_goal = yaw, a.vx
+                                print(f"\n  WALKING POLICY at {t_run:.2f} s")
+                        tdir = want if cur is turn_pol else 0
+                        if not want and not tw_ and turning:     # a turn done: accept the heading (as a zero command
+                            turning, head_t = False, yaw         # in training): the clock stops at its rest point
+                            cmd_v[2] = 0.0
+                            print(f"\n  TURNED at {t_run:.2f} s (heading {math.degrees(yaw):+.0f} deg)")
+                    elif turning and abs(head_t - yaw) < math.radians(a.turn_done_deg):
                         turning, vx_goal = False, vx_resume
                         print(f"\n  TURNED at {t_run:.2f} s (heading {math.degrees(yaw):+.0f} deg); goal {vx_goal:.3f} m/s")
                     if sup is not None and t_run >= ready + a.ramp:
@@ -1449,7 +1589,7 @@ def cmd_run(a):
                     if sup is not None and sup.on and a.recover != "self":
                         act = np.zeros(nj) if rec_pol is None else np.clip(rec_pol(obs), -1.0, 1.0)
                     else:
-                        act = np.clip(pol(obs), -1.0, 1.0)
+                        act = np.clip(cur(obs), -1.0, 1.0)
                     if lpf > 0:
                         act = lpf * last_a + (1.0 - lpf) * act
                     ramp = min(1.0, (t_run - ready) / a.ramp) if a.ramp > 0 else 1.0
@@ -1478,8 +1618,18 @@ def cmd_run(a):
                     elif ref is not None:
                         ph_look = (phase + 2 * math.pi * hz * dt) % (2 * math.pi)
                         walking_next = walking
+                        if turn_ref and tdir and walk_state and t_run >= ready + a.ramp and tr_amt == 0.0 \
+                                and not (np.any(np.abs(tyaw) > 0.01) or np.any(np.abs(ttgt) > 0.01)):
+                            u0 = 0.0 if tdir > 0 else 0.5               # the inside leg stands first (as mjx_env turn_ref2)
+                            if not walking or ((phase / (2 * math.pi) - u0) % 1.0) > ((ph_look / (2 * math.pi) - u0) % 1.0):
+                                tr_amt = tdir * math.radians(a.turn_deg)
+                                head_t, turning, single = head_t + tr_amt, True, 0
+                                if not walking:
+                                    ph_look = 2 * math.pi * u0
                         if walk_state and t_run >= ready + a.ramp:      # as mjx_env walk_state
-                            go = abs(cmd_v[0]) > 1e-3 or abs(cmd_v[1]) > 1e-3 or (turn_on and abs(cmd_v[2]) > turn_go)
+                            go = abs(cmd_v[0]) > 1e-3 or abs(cmd_v[1]) > 1e-3 or (turn_on and not turn_ref and abs(cmd_v[2]) > turn_go)
+                            if turn_ref:                                # a turn pending, or a leg still twisted
+                                go = go or tr_amt != 0.0 or bool(np.any(np.abs(tyaw) > 0.01) or np.any(np.abs(ttgt) > 0.01))
                             wu0, wu1 = phase / (2 * math.pi), ph_look / (2 * math.pi)
                             r0_, r5_ = (wu0 % 1.0) > (wu1 % 1.0), ((wu0 - 0.5) % 1.0) > ((wu1 - 0.5) % 1.0)
                             stop_ = walking and not go and (r0_ or r5_)
@@ -1495,6 +1645,27 @@ def cmd_run(a):
                             tgt = 0.5 * d_ if (not st_y[0] and st_y[1]) else (-0.5 * d_ if (st_y[0] and not st_y[1]) else yaw_o)
                             yaw_o += float(np.clip(tgt - yaw_o, -yaw_rate, yaw_rate))
                             q_r = q_r + yaw_o * yaw_mask
+                        if turn_ref:                                    # as mjx_env turn_ref
+                            st_y = np.asarray(ref_stance(ref, cmd_v[0], ph_look), bool)
+                            lo_ = tr_st & ~st_y
+                            err = float(np.clip(tr_amt, -tr_max, tr_max))         # the keys' turn (not the wobbly
+                            for ls_, ts_ in ((0, 1), (1, 0)):                       # measured error)
+                                if lo_[ls_] and st_y[ts_]:
+                                    inside = (tr_amt > 0) if ts_ == 0 else (tr_amt < 0)
+                                    if pair2:                           # as mjx_env turn_ref2
+                                        h_ = 0.5 * tr_amt if inside else 0.0
+                                        ttgt[ts_], ttgt[ls_] = h_, -h_
+                                        tr_amt = 0.0 if inside else tr_amt
+                                    else:                               # as mjx_env turn_ref (the inside leg first)
+                                        tgt_ = float(np.clip(tyaw[ts_] + err, -tr_max, tr_max)) if inside else tyaw[ts_]
+                                        tr_amt -= tgt_ - tyaw[ts_]
+                                        tr_amt = 0.0 if abs(tr_amt) < 1e-3 else tr_amt
+                                        ttgt[ls_], ttgt[ts_] = 0.0, tgt_
+                            if st_y[0] != st_y[1]:
+                                tr_rate = (tr_max + 0.1) / (sw_frac / hz * tr_frac) * dt
+                                tyaw = tyaw + np.clip(ttgt - tyaw, -tr_rate, tr_rate)
+                            tr_st = st_y
+                            q_r = q_r - tyaw[0] * yaw_leg[0] + tyaw[1] * yaw_leg[1]
                         if anc_suf:                                     # as mjx_env ref_anchor
                             st_r = ref_stance(ref, cmd_v[0], ph_look)
                             ev_ = bool(np.any(anc_st & ~st_r)) or (walking_next and not walking)
@@ -1586,6 +1757,7 @@ def cmd_run(a):
                               if sup is not None else [0, 0.0, 0.0])
                            + [int(rec_on), round(rec_u, 4)] + list(np.round(rec_cmd, 4)) + [int(walking), round(float(cmd_v[0]), 4)]
                            + [round(float(cmd_v[2]), 4), round(yaw, 4), round(head_t, 4), round(yaw_o, 4)]
+                           + [round(float(tyaw[0]), 4), round(float(tyaw[1]), 4), int(cur is not pol)]
                            + [round(t_rd_ms, 2), round(t_wr_ms, 2), imu_seq, round(age * 1000, 1)] + list(np.round(acc_p, 4))
                            + (list(np.round(sv.cur).astype(int)) + list(sv.status) if sv.current else []))
                 v_min = min(v_min, float(sv.volt.min()))
@@ -1600,8 +1772,29 @@ def cmd_run(a):
                 k += 1
                 kc = keys.get()
                 if kc is not None:
-                    if walk_state and kc in "lr":                # round 29: turn in place, then carry on
+                    if turn_only and kc == "g":                  # round 32: a turning policy, never trained to walk
+                        print(f"\n  g ignored: {a.run} only turns (walk with z9_a5m / z9_as5, or --turn-run beside one)")
+                    elif turn_ref and walk_state and kc in "adlrpg":  # round 33: modes (a / d keep turning, l / r once)
+                        if kc in "ad":
+                            mode = "left" if kc == "a" else "right"
+                        elif kc in "lr":
+                            single = 1 if kc == "l" else -1
+                            mode = "stand" if mode == "walk" else mode
+                        elif kc == "p":
+                            mode, single, vx_goal = "stand", 0, 0.0
+                            if tr_amt != 0.0 and not np.any(np.abs(ttgt) > 0.01):
+                                tr_amt, head_t = 0.0, yaw        # a turn not started yet: dropped
+                        else:
+                            mode = "walk"
+                            if cur is pol:
+                                vx_goal = a.vx
+                        print(f"\n  mode {mode}{' (one turn ' + ('left' if single > 0 else 'right') + ')' if single else ''} at {t_run:.2f} s")
+                    elif walk_state and kc in "lr":                # round 29: turn in place, then carry on
+                        if turn_ref and not turning:
+                            head_t = yaw                         # turn from where the body points now
                         head_t += math.radians(a.turn_deg) * (1.0 if kc == "l" else -1.0)
+                        if turn_ref:
+                            tr_amt += math.radians(a.turn_deg) * (1.0 if kc == "l" else -1.0)
                         if not turning:
                             vx_resume = vx_goal
                         turning, vx_goal = True, 0.0
@@ -1816,8 +2009,13 @@ def main():
     sp.add_argument("--heading-gain", type=float, default=1.0, help="yaw-rate command per rad of heading error")
     sp.add_argument("--turn-rate", type=float, default=None, help="rad/s: the yaw-rate command's limit (default the run's "
                     "heading_clip, else 0.3 as trained; lower = slower turns, smaller steps)")
-    sp.add_argument("--turn-deg", type=float, default=45.0, help="round 29: keys l / r turn the target heading by this "
-                    "much (walk_state policies); the robot turns in place, then walks on if it was walking")
+    sp.add_argument("--turn-deg", type=float, default=None, help="round 29: keys l / r turn the target heading by this "
+                    "much (walk_state policies; default 45, the pivot-turn policies 12); the robot turns in place, then "
+                    "walks on if it was walking")
+    sp.add_argument("--turn-run", default=None, help="round 33: a pivot / pair-turn policy beside the walker (--run): "
+                    "a / d turn with it, g walks with --run; they switch at rest points once the body is calm")
+    sp.add_argument("--calm-w", type=float, default=0.3, help="round 33: rad/s, the body counts as calm below this gyro rate")
+    sp.add_argument("--calm-s", type=float, default=0.4, help="round 33: s of calm before switching policy")
     sp.add_argument("--turn-done-deg", type=float, default=5.0, help="the turn counts as done within this heading error")
     a = ap.parse_args()
     if hasattr(signal, "SIGHUP"):   # 2026-11-25, on the Pi over SSH: a dropped link stops like Ctrl-C (holds the stance)

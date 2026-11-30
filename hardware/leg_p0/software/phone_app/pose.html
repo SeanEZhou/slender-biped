@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Cinderella · Pose</title>
+<style>
+/* 2026-11-29: the POSE page. Drive the 10 servos one by one (jog at a chosen speed), push them by hand (SOFT: low torque,
+   the target follows your push; FREE: torque off), save keyframes with notes and record demonstrations. Talks to
+   robot_server.py (/api/pose/...), which runs pose_tool.py. Same look and saved settings as index.html. */
+@font-face { font-family: "Orbitron"; src: url("Orbitron.ttf") format("truetype"); font-weight: 400 900; }
+:root {
+  --bg: #000; --panel: #070d18; --ink: #ffffff; --dim: #7f93ad; --blue: #1d7cff; --blue-hi: #49b6ff; --cyan: #5fe3ff;
+  --line: rgba(73, 182, 255, .45); --warn: #ffb347; --bad: #ff5a6a; --ok: #43f2a7; --free: #c9d3e0;
+  --mono: ui-monospace, "Roboto Mono", "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font-family: "Orbitron", "Segoe UI", system-ui, sans-serif; font-size: 13px; letter-spacing: .04em;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+header a { color: var(--blue-hi); text-decoration: none; font-size: 12px; border: 1px solid var(--line); padding: 6px 10px; border-radius: 6px; }
+header h1 { font-size: 15px; letter-spacing: .25em; margin: 0; flex: 1; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); display: inline-block; }
+.dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+.label { font-size: 10px; color: var(--dim); letter-spacing: .18em; text-transform: uppercase; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+button { font-family: inherit; font-weight: 700; letter-spacing: .14em; color: #fff; background: #0b1a33; border: 1px solid var(--line);
+  border-radius: 8px; padding: 10px 12px; font-size: 12px; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .35; }
+button.primary { background: var(--blue); border-color: var(--blue-hi); }
+button.danger { border-color: var(--bad); color: var(--bad); background: #1a0a0e; }
+button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; flex: 1; background: transparent; padding: 10px 6px; }
+.seg button[aria-pressed="true"].hold { background: var(--blue); }
+.seg button[aria-pressed="true"].soft { background: #6a4a10; color: var(--warn); }
+.seg button[aria-pressed="true"].free { background: #2a3140; color: var(--free); }
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.views svg { width: 100%; height: auto; display: block; background: #02060d; border-radius: 8px; touch-action: manipulation; }
+svg text { font-family: var(--mono); font-size: 9px; fill: var(--dim); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.chips button { padding: 6px 7px; font-size: 10px; letter-spacing: .06em; }
+.chips button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
+.jog { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.jog button { padding: 18px 8px; font-size: 16px; touch-action: none; }
+.jog button.active { background: var(--blue); }
+input[type=range] { width: 100%; accent-color: var(--blue-hi); }
+input[type=text] { width: 100%; font-family: var(--mono); font-size: 14px; color: var(--ink); background: #02060d; border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px; }
+.kv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+.kv div { background: #02060d; border-radius: 6px; padding: 6px; }
+.kv .v { font-family: var(--mono); font-size: 15px; letter-spacing: 0; }
+.msgs { font-family: var(--mono); font-size: 11px; color: var(--dim); white-space: pre-wrap; letter-spacing: 0; max-height: 90px; overflow-y: auto; }
+.warn { color: var(--warn); }
+ul.kf { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+ul.kf li { background: #02060d; border-radius: 8px; padding: 8px; display: flex; gap: 8px; align-items: center; }
+ul.kf .note { font-family: var(--mono); font-size: 12px; letter-spacing: 0; overflow-wrap: anywhere; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">&larr; DRIVE</a>
+  <h1>POSE</h1>
+  <span class="dot" id="link"></span>
+</header>
+
+<div class="panel">
+  <div class="row">
+    <button class="primary grow" id="startBtn">START POSE MODE</button>
+    <button class="grow hidden" id="stopBtn">STOP POSE MODE</button>
+  </div>
+  <p class="label" style="margin:8px 0 0">Support the robot before SOFT or FREE: a free joint carries no load. Starting changes nothing: joints holding now keep holding, limp ones stay free.</p>
+</div>
+
+<div class="panel">
+  <div class="row" style="justify-content:space-between">
+    <span class="label">Front (facing it) · side (from its right)</span>
+    <span class="num" id="tilt">tilt --</span>
+  </div>
+  <div class="views" style="margin-top:6px">
+    <svg id="front" viewBox="-130 -40 260 400" aria-label="Front view of the legs"></svg>
+    <svg id="side" viewBox="-130 -40 260 400" aria-label="Side view of the legs"></svg>
+  </div>
+  <div class="chips" id="chips"></div>
+</div>
+
+<div class="panel" id="jointPanel">
+  <div class="row" style="justify-content:space-between">
+    <span id="jname" style="font-size:15px;letter-spacing:.2em">--</span>
+    <span class="label" id="jrange"></span>
+  </div>
+  <div class="kv">
+    <div><div class="label">Angle</div><div class="v" id="jq">--</div></div>
+    <div><div class="label">Target</div><div class="v" id="jcmd">--</div></div>
+    <div><div class="label">Load</div><div class="v" id="jload">--</div></div>
+    <div><div class="label">Temp</div><div class="v" id="jtemp">--</div></div>
+  </div>
+  <div class="seg" role="group" aria-label="Joint mode">
+    <button class="hold" data-mode="hold">HOLD</button><button class="soft" data-mode="soft">SOFT</button><button class="free" data-mode="free">FREE</button>
+  </div>
+  <div class="jog" style="margin-top:10px">
+    <button id="jogMinus" aria-label="Jog minus">&minus; JOG</button>
+    <button id="jogPlus" aria-label="Jog plus">JOG +</button>
+  </div>
+  <div style="margin-top:10px">
+    <div class="row"><span class="label grow">Target</span><span class="num" id="tgtVal">--</span></div>
+    <input type="range" id="tgt" min="-30" max="90" step="0.5" aria-label="Target angle">
+  </div>
+  <div style="margin-top:6px" id="softBox">
+    <div class="row"><span class="label grow">Soft stiffness (torque limit)</span><span class="num" id="softVal">30 %</span></div>
+    <input type="range" id="soft" min="5" max="100" step="5" value="30" aria-label="Soft stiffness">
+  </div>
+</div>
+
+<div class="panel">
+  <div class="row"><span class="label grow">Speed</span><span class="num" id="spdVal">10 deg/s</span></div>
+  <input type="range" id="spd" min="1" max="30" step="1" value="10" aria-label="Speed">
+  <div class="row" style="margin-top:6px"><span class="label grow">Soft deadband (push past this to move it)</span><span class="num" id="dbVal">3.0 deg</span></div>
+  <input type="range" id="db" min="1" max="8" step="0.5" value="3" aria-label="Soft deadband">
+  <div class="row" style="margin-top:10px">
+    <button class="grow" id="holdAll">HOLD ALL</button>
+    <button class="grow" id="softAll">SOFT ALL</button>
+    <button class="grow danger" id="freeAll">FREE ALL</button>
+    <button class="grow" id="stopMotion">STOP</button>
+  </div>
+</div>
+
+<div class="panel">
+  <span class="label">Keyframe</span>
+  <input type="text" id="note" placeholder="note, e.g. max left lean, right foot just lifting" maxlength="300" style="margin:6px 0">
+  <button class="primary" id="save" style="width:100%">SAVE KEYFRAME</button>
+  <div class="row" style="margin-top:10px">
+    <input type="text" id="recLabel" class="grow" placeholder="recording label" maxlength="40" style="width:auto">
+    <button id="rec">REC</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="msgs" id="msgs"></div>
+</div>
+
+<div class="panel">
+  <span class="label">Saved keyframes (GO moves there at the set speed: tap twice)</span>
+  <ul class="kf" id="kfList" style="margin-top:8px"></ul>
+  <p class="label" id="recList" style="margin-top:8px"></p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const store = { get(k, d) { try { const v = localStorage.getItem("cin_" + k); return v === null ? d : v; } catch (e) { return d; } } };
+  const sameOrigin = location.protocol.startsWith("http") && location.port === "8765";
+  const cfg = { host: store.get("host", sameOrigin ? location.host : ""), token: store.get("token", "") };
+  const base = () => "http://" + cfg.host.replace(/^https?:\/\//, "").replace(/\/+$/, "") + "/api/";
+  const $ = (id) => document.getElementById(id);
+  async function api(path, body, timeout = 2500) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const r = await fetch(base() + path, { method: body === undefined ? "GET" : "POST", signal: ctl.signal, cache: "no-store",
+        headers: Object.assign({ "Content-Type": "application/json" }, cfg.token ? { "X-Token": cfg.token } : {}),
+        body: body === undefined ? undefined : JSON.stringify(body) });
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  const send = (o) => api("pose/cmd", o).catch(() => {});
+
+  // ------------------------------------------------------------ kinematics (hw_ank3_b150_m4_10dof, metres)
+  const J = ["hip_yaw", "hip_roll", "hip_pitch", "knee", "ankle_roll"];
+  const chain = (s) => [   // [joint, offset from the previous joint, axis, extra body rotation about y (deg)]
+    ["hip_yaw", [0, 0.04 * s, 0], [0, 0, s], 0],
+    ["hip_roll", [0, 0, -0.0604], [s, 0, 0], 0],
+    ["hip_pitch", [0, 0, -0.0342], [0, -1, 0], 0],
+    ["knee", [0, 0, -0.138], [0, 1, 0], 0],
+    ["ankle_roll", [0, 0.0005 * s, -0.1114], [s, 0, 0], -16],
+  ];
+  const mul = (A, B) => A.map((r) => [0, 1, 2].map((c) => r[0] * B[0][c] + r[1] * B[1][c] + r[2] * B[2][c]));
+  const app = (A, v) => [0, 1, 2].map((r) => A[r][0] * v[0] + A[r][1] * v[1] + A[r][2] * v[2]);
+  const rot = (ax, deg) => {
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), [x, y, z] = ax, t = 1 - c;
+    return [[c + x * x * t, x * y * t - z * s, x * z * t + y * s], [y * x * t + z * s, c + y * y * t, y * z * t - x * s], [z * x * t - y * s, z * y * t + x * s, c + z * z * t]];
+  };
+  const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  function legPoints(side, ang, R0) {    // world points: joint origins, then pad centre, toe, heel
+    let R = R0, p = [0, 0, 0]; const pts = [];
+    for (const [j, off, ax, by] of chain(side === "L" ? 1 : -1)) {
+      p = p.map((v, i) => v + app(R, off)[i]);
+      if (by) R = mul(R, rot([0, 1, 0], by));
+      pts.push({ j: side + "_" + j, p: p.slice() });
+      R = mul(R, rot(ax, ang[side + "_" + j] || 0));
+    }
+    const at = (v) => p.map((x, i) => x + app(R, v)[i]);
+    return { joints: pts, pad: at([0, 0, -0.0366]), toe: at([0.06, 0, -0.0366]), heel: at([-0.06, 0, -0.0366]) };
+  }
+
+  // ------------------------------------------------------------ state and drawing
+  let S = null, on = false, sel = "L_hip_roll", names = [];
+  const PX = 600;   // px per metre
+  const COL = { hold: "#49b6ff", soft: "#ffb347", free: "#c9d3e0" };
+  function draw(svgId, view) {
+    const svg = $(svgId); svg.innerHTML = "";
+    if (!S) { svg.insertAdjacentHTML("beforeend", '<text x="-60" y="160">pose mode off</text>'); return; }
+    const ang = {}, tgt = {};
+    names.forEach((n, i) => { ang[n] = S.q[i]; tgt[n] = S.cmd[i]; });
+    const imu = S.imu || { roll: 0, pitch: 0 };
+    const R0 = mul(rot([0, 1, 0], imu.pitch || 0), rot([-1, 0, 0], imu.roll || 0));
+    const proj = (p) => view === "front" ? [p[1] * PX, -p[2] * PX] : [p[0] * PX, -p[2] * PX];
+    const legs = { L: legPoints("L", ang, R0), R: legPoints("R", ang, R0) };
+    const ghost = { L: legPoints("L", tgt, R0), R: legPoints("R", tgt, R0) };
+    const NS = "http://www.w3.org/2000/svg";
+    const add = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+    const lowest = Math.max(...["L", "R"].flatMap((s) => [legs[s].toe, legs[s].heel].map((p) => proj(p)[1])));
+    add("line", { x1: -130, x2: 130, y1: lowest + 2, y2: lowest + 2, stroke: "#1b2a40", "stroke-width": 1 });
+    const order = view === "side" ? ["L", "R"] : ["L", "R"];          // side view from the right: the left leg is behind
+    // pelvis plate
+    const hl = proj(legs.L.joints[0].p), hr = proj(legs.R.joints[0].p);
+    add("line", { x1: hl[0], y1: hl[1], x2: hr[0], y2: hr[1], stroke: "#2c4a75", "stroke-width": 8, "stroke-linecap": "round" });
+    for (const s of order) {
+      const back = view === "side" && s === "L";
+      const G = ghost[s], L = legs[s];
+      const path = (leg) => [...leg.joints.map((j) => proj(j.p)), proj(leg.pad)].map((p) => p.join(",")).join(" ");
+      if (names.some((n, i) => n.startsWith(s) && Math.abs(S.cmd[i] - S.q[i]) > 0.8))
+        add("polyline", { points: path(G), fill: "none", stroke: "#49b6ff", "stroke-opacity": 0.35, "stroke-width": 2, "stroke-dasharray": "4 3" });
+      add("polyline", { points: path(L), fill: "none", stroke: back ? "#3b5d8a" : "#9fc6ff", "stroke-width": back ? 3 : 4, "stroke-linejoin": "round" });
+      const t = proj(L.toe), h = proj(L.heel);
+      add("line", { x1: t[0], y1: t[1], x2: h[0], y2: h[1], stroke: back ? "#3b5d8a" : "#e8eef7", "stroke-width": 5, "stroke-linecap": "round" });
+      for (const j of L.joints) {
+        const [x, y] = proj(j.p), i = names.indexOf(j.j);
+        const m = i >= 0 ? S.mode[i] : "hold";
+        const c = add("circle", { cx: x, cy: y, r: j.j === sel ? 9 : 6.5, fill: back ? "#0b1a33" : "#02060d", stroke: COL[m],
+          "stroke-width": j.j === sel ? 3.5 : 2.2, "stroke-dasharray": m === "free" ? "3 2" : "none", "data-j": j.j, style: "cursor:pointer" });
+        c.addEventListener("pointerdown", () => select(j.j));
+        // big invisible hit target
+        const hit = add("circle", { cx: x, cy: y, r: 13, fill: "transparent", "data-j": j.j });
+        hit.addEventListener("pointerdown", () => select(j.j));
+      }
+    }
+    const lab = add("text", { x: -125, y: -28 }); lab.textContent = view === "front" ? "FRONT  (R | L)" : "SIDE  (facing right)";
+  }
+
+  function select(j) { sel = j; render(); }
+
+  function render() {
+    $("link").classList.toggle("on", on);
+    $("startBtn").classList.toggle("hidden", on); $("stopBtn").classList.toggle("hidden", !on);
+    draw("front", "front"); draw("side", "side");
+    const chips = $("chips");
+    if (S && chips.childElementCount !== names.length) {
+      chips.innerHTML = "";
+      for (const n of names) { const b = document.createElement("button"); b.textContent = n.replace("_", " ").replace("_", " "); b.dataset.j = n;
+        b.addEventListener("click", () => select(n)); chips.appendChild(b); }
+    }
+    for (const b of chips.children) b.setAttribute("aria-pressed", String(b.dataset.j === sel));
+    const i = S ? names.indexOf(sel) : -1;
+    $("jname").textContent = sel.replace(/_/g, " ").toUpperCase();
+    const dis = !S || i < 0;
+    for (const id of ["jogMinus", "jogPlus", "tgt", "soft", "holdAll", "softAll", "freeAll", "stopMotion", "save", "rec"]) $(id).disabled = dis;
+    document.querySelectorAll(".seg button").forEach((b) => { b.disabled = dis; b.setAttribute("aria-pressed", String(!dis && S.mode[i] === b.dataset.mode)); });
+    if (dis) { $("tilt").textContent = "tilt --"; return; }
+    $("jq").textContent = S.q[i].toFixed(1) + "°"; $("jcmd").textContent = S.cmd[i].toFixed(1) + "°";
+    $("jload").textContent = (S.load[i] / 10).toFixed(0) + "%"; $("jtemp").textContent = S.temp[i].toFixed(0) + "°C";
+    $("jtemp").classList.toggle("warn", S.temp[i] >= 60);
+    $("jrange").textContent = `range ${S.lo[i]}…${S.hi[i]}°`;
+    const tg = $("tgt"); tg.min = S.lo[i]; tg.max = S.hi[i];
+    if (document.activeElement !== tg) { tg.value = S.goal[i]; $("tgtVal").textContent = S.goal[i].toFixed(1) + "°"; }
+    $("softBox").classList.toggle("hidden", S.mode[i] !== "soft");
+    if (document.activeElement !== $("soft")) { $("soft").value = S.soft_pct[i]; $("softVal").textContent = S.soft_pct[i].toFixed(0) + " %"; }
+    $("tilt").textContent = S.imu ? `roll ${S.imu.roll >= 0 ? "+" : ""}${S.imu.roll.toFixed(1)}° (L+)  pitch ${S.imu.pitch >= 0 ? "+" : ""}${S.imu.pitch.toFixed(1)}° (fwd+)` : "no IMU";
+    $("rec").textContent = S.rec ? "STOP REC" : "REC"; $("rec").classList.toggle("danger", !!S.rec);
+  }
+
+  // ------------------------------------------------------------ polling
+  let lastMsgs = "";
+  async function poll() {
+    if (!cfg.host) { $("msgs").textContent = "Set the robot's address on the DRIVE page (⚙ > ROBOT ADDRESS)."; return; }
+    try {
+      const r = await api("pose/state");
+      on = !!r.on; S = r.state || null;
+      if (S) names = S.joints;
+      const m = (r.msgs || []).join("\n");
+      if (m !== lastMsgs) { $("msgs").textContent = m; lastMsgs = m; if (r.last_saved) loadKeyframes(); }
+    } catch (e) { on = false; S = null; $("msgs").textContent = "No link to " + cfg.host; }
+    render();
+  }
+  setInterval(poll, 200); poll();
+
+  // ------------------------------------------------------------ controls
+  $("startBtn").addEventListener("click", async () => { const r = await api("pose/start", {}).catch((e) => ({ msg: String(e) })); $("msgs").textContent = r.msg || ""; });
+  $("stopBtn").addEventListener("click", async () => { await api("pose/stop", {}).catch(() => {}); });
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => send({ cmd: "mode", j: sel, mode: b.dataset.mode })));
+  for (const [id, dir] of [["jogMinus", -1], ["jogPlus", 1]]) {
+    const b = $(id); let timer = null;
+    const go = (e) => { e.preventDefault(); if (timer) return; b.classList.add("active"); send({ cmd: "jog", j: sel, dir });
+      timer = setInterval(() => send({ cmd: "jog", j: sel, dir }), 150); };
+    const end = () => { if (!timer) return; clearInterval(timer); timer = null; b.classList.remove("active"); send({ cmd: "jog", j: sel, dir: 0 }); };
+    b.addEventListener("pointerdown", go); for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, end);
+  }
+  $("tgt").addEventListener("input", (e) => { $("tgtVal").textContent = Number(e.target.value).toFixed(1) + "°"; });
+  $("tgt").addEventListener("change", (e) => { send({ cmd: "target", j: sel, deg: Number(e.target.value) }); e.target.blur(); });
+  $("soft").addEventListener("input", (e) => { $("softVal").textContent = e.target.value + " %"; });
+  $("soft").addEventListener("change", (e) => { send({ cmd: "torque", j: sel, pct: Number(e.target.value) }); e.target.blur(); });
+  $("spd").addEventListener("input", (e) => { $("spdVal").textContent = e.target.value + " deg/s"; });
+  $("spd").addEventListener("change", (e) => send({ cmd: "speed", dps: Number(e.target.value) }));
+  $("db").addEventListener("input", (e) => { $("dbVal").textContent = Number(e.target.value).toFixed(1) + " deg"; });
+  $("db").addEventListener("change", (e) => send({ cmd: "deadband", deg: Number(e.target.value) }));
+  $("holdAll").addEventListener("click", () => send({ cmd: "mode_all", mode: "hold" }));
+  $("softAll").addEventListener("click", () => send({ cmd: "mode_all", mode: "soft" }));
+  $("stopMotion").addEventListener("click", () => send({ cmd: "stop_motion" }));
+  let freeArm = 0;
+  $("freeAll").addEventListener("click", () => {
+    if (Date.now() - freeArm < 2500) { send({ cmd: "mode_all", mode: "free" }); freeArm = 0; $("freeAll").textContent = "FREE ALL"; return; }
+    freeArm = Date.now(); $("freeAll").textContent = "SURE? TAP";
+    setTimeout(() => { $("freeAll").textContent = "FREE ALL"; }, 2500);
+  });
+  $("save").addEventListener("click", () => { send({ cmd: "save", note: $("note").value }); $("note").value = ""; });
+  $("rec").addEventListener("click", () => send({ cmd: "rec", on: !(S && S.rec), label: $("recLabel").value }));
+
+  // ------------------------------------------------------------ keyframes
+  async function loadKeyframes() {
+    try {
+      const r = await api("pose/keyframes");
+      const ul = $("kfList"); ul.innerHTML = "";
+      for (const k of r.keyframes) {
+        const li = document.createElement("li");
+        const tx = document.createElement("div"); tx.className = "grow";
+        const tm = k.time.replace(/^(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)$/, "$2/$3 $4:$5:$6");
+        tx.innerHTML = `<div class="label">${tm}${k.imu ? `  ·  roll ${k.imu.roll.toFixed(1)}°  pitch ${k.imu.pitch.toFixed(1)}°` : ""}</div>`;
+        const note = document.createElement("div"); note.className = "note"; note.textContent = k.note || "(no note)"; tx.appendChild(note);
+        const go = document.createElement("button"); go.textContent = "GO"; let arm = 0;
+        go.addEventListener("click", () => {
+          if (Date.now() - arm < 2500) { send({ cmd: "goto", q: k.q }); arm = 0; go.textContent = "GO"; return; }
+          arm = Date.now(); go.textContent = "SURE?"; setTimeout(() => { go.textContent = "GO"; }, 2500);
+        });
+        li.appendChild(tx); li.appendChild(go); ul.appendChild(li);
+      }
+      $("recList").textContent = r.recordings.length ? "Recordings: " + r.recordings.map((x) => `${x.file} (${x.kb} kB)`).join(", ") : "";
+    } catch (e) {}
+  }
+  loadKeyframes();
+})();
+</script>
+</body>
+</html>

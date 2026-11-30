@@ -1,0 +1,38 @@
+== gated
+turn z13_p vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 /  94 /  94 %  (walk / turn / walk) | turned  57.6 deg (p10  45.1, p90  89.5; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end  3.8 deg | yaw drift in the first walk  -0.3 deg
+        hip yaw during the turn: p5  +1.1 p95 +10.7 deg
+        hip yaw at the end: |L|, |R| median 11.2,  9.4 deg
+        held turn: 5.0 deg/s; pelvis moved 6.6 cm (p90 9.4) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 / 100 / 100 %  (walk / turn / walk) | turned  52.7 deg (p10  40.4, p90  63.1; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end  9.5 deg | yaw drift in the first walk  -0.1 deg
+        hip yaw during the turn: p5  +1.4 p95 +10.6 deg
+        hip yaw at the end: |L|, |R| median  9.5, 11.4 deg
+        held turn: 4.6 deg/s; pelvis moved 8.6 cm (p90 12.6) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+turn z13_p vx 0.0 heading 15 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 /  88 /  88 %  (walk / turn / walk) | turned  74.5 deg (p10  56.0, p90  98.9; asked 15) | then walked -0.1 cm in 1.5 s, heading error at the end  8.0 deg | yaw drift in the first walk  -0.3 deg
+        hip yaw during the turn: p5  -1.4 p95 +10.6 deg
+        hip yaw at the end: |L|, |R| median 11.3,  9.3 deg
+        held turn: 6.5 deg/s; pelvis moved 6.9 cm (p90 9.3) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 /  94 /  94 %  (walk / turn / walk) | turned  66.0 deg (p10  55.5, p90  76.0; asked 15) | then walked -0.1 cm in 1.5 s, heading error at the end  8.7 deg | yaw drift in the first walk  -0.1 deg
+        hip yaw during the turn: p5  -1.0 p95 +10.5 deg
+        hip yaw at the end: |L|, |R| median  9.5, 11.4 deg
+        held turn: 5.7 deg/s; pelvis moved 8.0 cm (p90 13.1) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+turn z13_p vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  56.4 deg (p10  17.0, p90  68.6; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end  7.7 deg | yaw drift in the first walk  -0.3 deg
+        hip yaw during the turn: p5  +1.9 p95 +10.5 deg
+        hip yaw at the end: |L|, |R| median 10.6, 10.2 deg
+        held turn: 4.9 deg/s; pelvis moved 4.8 cm (p90 11.3) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 / 100 /  94 %  (walk / turn / walk) | turned  53.9 deg (p10  30.2, p90  86.6; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 10.7 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  +1.6 p95 +10.4 deg
+        hip yaw at the end: |L|, |R| median  9.5, 10.5 deg
+        held turn: 4.7 deg/s; pelvis moved 6.6 cm (p90 10.5) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+== gate-free
+turn z13_p vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  61.2 deg (p10  42.8, p90  93.1; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end  9.0 deg | yaw drift in the first walk  -0.3 deg
+        hip yaw during the turn: p5  +2.0 p95 +10.6 deg
+        hip yaw at the end: |L|, |R| median  9.5, 11.1 deg
+        held turn: 5.3 deg/s; pelvis moved 5.5 cm (p90 9.2) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 / 100 / 100 %  (walk / turn / walk) | turned  55.8 deg (p10  40.1, p90  73.0; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end  5.8 deg | yaw drift in the first walk  -0.1 deg
+        hip yaw during the turn: p5  +1.9 p95 +10.6 deg
+        hip yaw at the end: |L|, |R| median 11.1,  9.5 deg
+        held turn: 4.9 deg/s; pelvis moved 6.9 cm (p90 14.1) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
