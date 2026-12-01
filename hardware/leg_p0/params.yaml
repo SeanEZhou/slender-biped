@@ -88,6 +88,15 @@ chain:
   shin_len: 150.0              # knee axis to pad underside, straight leg (sim value kept)
   cheek_t: 3.0                 # servo-case cheek walls
   cheek_clear_r: 21.0          # case cheeks only grip the servo beyond this distance from its axis
+  # 2026-11-30: P04 broke where the hip-pitch cradle meets the roll-bracket web (operator photo). The thigh swung
+  # forward unchecked, hit the front of the web from below at ~90 deg and pried the pitch-servo case (held only at its
+  # far end) off the web. Reinforced: thicker pitch cradle, ribs on the web behind the idler arm, and a hard stop.
+  pitch_cradle_extra: 1.5      # hip-pitch cradle only: cheeks, end cap and top / bottom walls this much thicker
+  roll_ribs: {h: 10.0, t: 4.0} # ribs on top of the roll-bracket web from its back edge into the idler arm (3: both
+                               # edges and the middle); that space is clear of the roll servo and the yaw bracket
+  pitch_stop: {x0: 11.0, depth: 5.3}   # pad under the front of the web (x0 .. the horn arm): the thigh crotch meets
+                                       # it at 75 deg hip flexion (was the web edge at 90). Robot logs: max 66 deg
+                                       # measured or commanded in 1121 runs. ~6 deg less per mm deeper
 
 # --- slender exterior (the visual pass/fail part). Sections are superellipses: w = lateral (Y),
 #     d = fore-aft (X), n = exponent (2 = ellipse, higher = squarer).

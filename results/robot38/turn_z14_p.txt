@@ -1,0 +1,50 @@
+== start stance
+turn z14_p vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 64  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  59.4 deg (p10  41.0, p90  78.5; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end  8.8 deg | yaw drift in the first walk  -0.3 deg
+        hip yaw during the turn: p5  +0.0 p95  +8.7 deg
+        hip yaw at the end: |L|, |R| median  7.0,  8.7 deg
+        held turn: 5.2 deg/s; pelvis moved 5.7 cm (p90 10.3) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 / 100 / 100 %  (walk / turn / walk) | turned  58.7 deg (p10  42.8, p90  74.9; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 10.8 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  +0.0 p95  +8.4 deg
+        hip yaw at the end: |L|, |R| median  8.8,  7.0 deg
+        held turn: 5.1 deg/s; pelvis moved 9.4 cm (p90 15.3) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+== robot after-walk states
+turn z14_p vx 0.0 heading 12 deg | walk 0-0.1 s, turn to 10 s, walk to 13 s | n 64  turn_yaw False
+  left  up 100 /  88 /  88 %  (walk / turn / walk) | turned  64.5 deg (p10  43.4, p90  91.2; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end  9.4 deg | yaw drift in the first walk  -6.2 deg
+        hip yaw during the turn: p5  -3.4 p95  +8.5 deg
+        hip yaw at the end: |L|, |R| median  6.9,  8.7 deg
+        held turn: 5.7 deg/s; pelvis moved 9.2 cm (p90 14.8) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 /  84 /  84 %  (walk / turn / walk) | turned  57.4 deg (p10  46.9, p90  88.7; asked 12) | then walked -0.2 cm in 1.5 s, heading error at the end  8.7 deg | yaw drift in the first walk  +4.8 deg
+        hip yaw during the turn: p5  -5.5 p95  +8.3 deg
+        hip yaw at the end: |L|, |R| median  8.7,  6.9 deg
+        held turn: 5.0 deg/s; pelvis moved 10.0 cm (p90 14.0) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+== robot after-walk states, centre of mass 15 mm forward
+turn z14_p vx 0.0 heading 12 deg | walk 0-0.1 s, turn to 10 s, walk to 13 s | n 64  turn_yaw False
+  left  up 100 /  97 /  97 %  (walk / turn / walk) | turned  63.6 deg (p10  49.4, p90  81.9; asked 12) | then walked -0.0 cm in 1.5 s, heading error at the end  8.2 deg | yaw drift in the first walk  -5.8 deg
+        hip yaw during the turn: p5  -0.5 p95  +8.2 deg
+        hip yaw at the end: |L|, |R| median  6.9,  8.3 deg
+        held turn: 5.6 deg/s; pelvis moved 7.4 cm (p90 10.0) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 /  91 /  91 %  (walk / turn / walk) | turned  61.4 deg (p10  48.2, p90  83.6; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end  6.8 deg | yaw drift in the first walk  +4.7 deg
+        hip yaw during the turn: p5  -0.9 p95  +8.0 deg
+        hip yaw at the end: |L|, |R| median  8.2,  6.9 deg
+        held turn: 5.4 deg/s; pelvis moved 7.1 cm (p90 11.2) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+== sim walk stops, feet varied
+turn z14_p vx 0.0 heading 12 deg | walk 0-0.1 s, turn to 10 s, walk to 13 s | n 64  turn_yaw False
+  left  up 100 /  94 /  94 %  (walk / turn / walk) | turned  65.3 deg (p10  42.6, p90  90.0; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 87.7 deg | yaw drift in the first walk  -5.7 deg
+        hip yaw during the turn: p5  -0.8 p95  +8.5 deg
+        hip yaw at the end: |L|, |R| median  6.9,  8.7 deg
+        held turn: 5.7 deg/s; pelvis moved 10.2 cm (p90 13.8) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 /  91 /  91 %  (walk / turn / walk) | turned  59.6 deg (p10  43.2, p90  88.3; asked 12) | then walked -0.2 cm in 1.5 s, heading error at the end 64.1 deg | yaw drift in the first walk  +5.0 deg
+        hip yaw during the turn: p5  -1.5 p95  +8.2 deg
+        hip yaw at the end: |L|, |R| median  8.6,  6.9 deg
+        held turn: 5.2 deg/s; pelvis moved 9.3 cm (p90 12.4) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+== start stance, soft rug
+turn z14_p vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 64  turn_yaw False
+  left  up 100 /  81 /  81 %  (walk / turn / walk) | turned  49.3 deg (p10  41.8, p90  54.4; asked 12) | then walked -0.6 cm in 1.5 s, heading error at the end  7.9 deg | yaw drift in the first walk  +0.0 deg
+        hip yaw during the turn: p5  -2.5 p95  +8.0 deg
+        hip yaw at the end: |L|, |R| median  6.8,  7.7 deg
+        held turn: 4.3 deg/s; pelvis moved 9.2 cm (p90 12.5) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 /  75 /  75 %  (walk / turn / walk) | turned  52.6 deg (p10  45.6, p90  65.9; asked 12) | then walked -0.7 cm in 1.5 s, heading error at the end 11.3 deg | yaw drift in the first walk  +0.1 deg
+        hip yaw during the turn: p5  -6.4 p95  +8.0 deg
+        hip yaw at the end: |L|, |R| median  7.6,  6.6 deg
+        held turn: 4.6 deg/s; pelvis moved 10.5 cm (p90 14.7) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg

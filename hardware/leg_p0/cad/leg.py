@@ -173,21 +173,23 @@ def horn_screw_heads(face_z, sgn):
 
 
 # ----------------------------------------------------------------------------- cradle (parent side)
-def cradle(name, walls_outer=None, cap=True):
+def cradle(name, walls_outer=None, cap=True, extra=0.0):
     """Block around the far end of the servo case (beyond cheek_clear_r from its axis) minus the
     clearance envelope; M2x6 case screws at every case mounting hole inside the cradle, counterbored so only
     case_screw.grip mm of wall sits under the head (the bump recesses make the wall ~5 mm thick there).
-    Returned in world coordinates. The pocket is open toward the output end."""
-    t = C["cheek_t"]
+    `extra` thickens every wall (cheeks, end cap, the walls across the case). Returned in world coordinates.
+    The pocket is open toward the output end."""
+    t = C["cheek_t"] + extra
     x_cut = S["output_x"] - CHEEK_CLEAR[name]
-    z_out = Z_CRADLE
+    z_out = Z_CRADLE + extra
     x0 = -HALF_L - CL - (t if cap else 0.0)
     blk = box(x0, x_cut, -HALF_W - CL - t, HALF_W + CL + t, -z_out, z_out)
     blk = try_fillet(blk, blk.edges().filter_by(Axis.X), 2.0)
     blk -= servo_case(clear=CL, extend_open=40.0)
     for (hx, hy), sgn in [(h, 1) for h in S["mount_holes_top"]] + [(h, -1) for h in S["mount_holes_bot"]]:
         if hx < x_cut - 2.5:
-            blk -= Pos(hx, hy, sgn * (z_out - 2)) * Cylinder(CS["clear_d"] / 2, 8)
+            hz0, hz1 = S["case_face_z"] - 1.0, z_out + 2.0      # clearance hole from inside the pocket to outside
+            blk -= Pos(hx, hy, sgn * (hz0 + hz1) / 2) * Cylinder(CS["clear_d"] / 2, hz1 - hz0)
             cb = z_out + 1.0 - Z_CASE_HEAD
             blk -= Pos(hx, hy, sgn * (Z_CASE_HEAD + cb / 2)) * Cylinder(CS["seat_d"] / 2, cb)   # head counterbore
     return in_servo(name, blk)
@@ -316,14 +318,31 @@ def part_yaw_bracket():
 
 
 def part_roll_bracket():
-    """U-bracket on the roll horns; its web carries the pitch-servo cradle."""
+    """U-bracket on the roll horns; its web carries the pitch-servo cradle.
+
+    2026-11-30 reinforcement (params chain.pitch_cradle_extra / roll_ribs / pitch_stop): the pitch servo hangs from
+    the web by a cradle at the far end of its case, behind the idler arm, so the web between the cradle and that arm
+    carried the whole leg. A thicker cradle, ribs on the web from its back edge into the idler arm, and a stop pad
+    under the front of the web that the thigh meets before the web edge."""
     u = u_bracket("hip_roll")
-    cr = cradle("hip_pitch")
+    cr = cradle("hip_pitch", extra=C.get("pitch_cradle_extra", 0.0))
     bb = cr.bounding_box()
     web_z1 = Z_ROLL - WEB_R
-    web = box(min(bb.min.X, -IDLER_Z - ARM_T), HORN_Z + ARM_T, bb.min.Y, bb.max.Y, web_z1 - WEB_T, web_z1)
+    x_back = min(bb.min.X, -IDLER_Z - ARM_T)
+    web = box(x_back, HORN_Z + ARM_T, bb.min.Y, bb.max.Y, web_z1 - WEB_T, web_z1)
     web = try_fillet(web, web.edges().filter_by(Axis.Z), 3.0)
-    return u + web + cr      # the cradle's top wall overlaps the web, so they fuse
+    body = u + web + cr      # the cradle's top wall overlaps the web, so they fuse
+    rb = C.get("roll_ribs")
+    if rb:
+        x1 = -IDLER_Z - 0.8          # into the idler arm (its outer face is at -IDLER_Z - ARM_T)
+        for y0 in (bb.min.Y + 1.0, HY - rb["t"] / 2, bb.max.Y - 1.0 - rb["t"]):
+            rib = box(x_back + 1.0, x1, y0, y0 + rb["t"], web_z1 - 0.5, web_z1 + rb["h"])
+            body += try_fillet(rib, rib.edges().filter_by(Axis.Y).group_by(Axis.Z)[-1], 1.5)
+    ps = C.get("pitch_stop")
+    if ps:
+        pad = box(ps["x0"], HORN_Z + ARM_T, bb.min.Y + 1.0, bb.max.Y - 1.0, web_z1 - WEB_T - ps["depth"], web_z1 - WEB_T + 0.5)
+        body += try_fillet(pad, pad.edges().filter_by(Axis.Y).group_by(Axis.Z)[0], 1.5)
+    return body
 
 
 def part_thigh():

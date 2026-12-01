@@ -1,0 +1,36 @@
+== nominal vx 0.02
+gait z19_f (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[]
+  up 100%  walked  44.8 cm (median of up)  touchdowns 915  |  landing speed p50  269 p90  331 mm/s  jolt after td p50  27.6 p90  37.4  mid-swing   9.9 (deg/s per tick)  clearance p10 15.2 p50 25.0 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 75 % of the time: 0.86 s per step (stretches p50 0.90 s); a step every 1.15 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 16.9 p50 20.3 deg; peak in the swing p50 29.8 (lift-off / peak 68%)
+== nominal vx 0.03
+gait z19_f (params_0020M.pkl) sim robot vx 0.03 n 48 24s | c_K2ip settle_gate_u=[]
+  up 100%  walked  44.9 cm (median of up)  touchdowns 918  |  landing speed p50  266 p90  324 mm/s  jolt after td p50  28.3 p90  37.2  mid-swing  11.3 (deg/s per tick)  clearance p10 13.4 p50 23.0 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 76 % of the time: 0.88 s per step (stretches p50 0.92 s); a step every 1.15 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 15.1 p50 18.1 deg; peak in the swing p50 29.8 (lift-off / peak 61%)
+== step errors 0.5 / 1.1 / 1.7 deg
+gait z19_f (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] step_err=[0.5,0.02,0.03]
+  up  83%  walked  43.4 cm (median of up)  touchdowns 863  |  landing speed p50  269 p90  331 mm/s  jolt after td p50  27.7 p90  36.7  mid-swing  10.7 (deg/s per tick)  clearance p10 14.3 p50 25.2 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 75 % of the time: 0.85 s per step (stretches p50 0.90 s); a step every 1.14 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 15.9 p50 20.2 deg; peak in the swing p50 29.7 (lift-off / peak 68%)
+== offsets
+gait z19_f (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] hidden_off=[["knee",-0.09,0.0,0.015],["hip_pitch",0.0,0.0,0.015],["hip_roll",-0.02,0.02,0.02],["ankle_roll",-0.02,0.02,0.02]] dr_com_y=[-0.01,0.01] dr_com_x=[0.0,0.01]
+  up  90%  walked  46.9 cm (median of up)  touchdowns 847  |  landing speed p50  266 p90  334 mm/s  jolt after td p50  27.4 p90  37.6  mid-swing  10.0 (deg/s per tick)  clearance p10 13.8 p50 25.9 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 74 % of the time: 0.86 s per step (stretches p50 0.90 s); a step every 1.15 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 16.6 p50 20.1 deg; peak in the swing p50 29.5 (lift-off / peak 68%)
+== robot-like: offsets + step errors 0.3 + firm uneven rug
+gait z19_f (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] hidden_off=[["knee",-0.09,0.0,0.015],["hip_pitch",0.0,0.0,0.015],["hip_roll",-0.02,0.02,0.02],["ankle_roll",-0.02,0.02,0.02]] dr_com_y=[-0.01,0.01] dr_com_x=[0.0,0.01] step_err=[0.3,0.02,0.03] rug=true rug_hard_prob=0.0 rug_k_rot=[8.0,8.0] rug_span_rot=[0.05,0.05] rug_k_z=[4000.0,4000.0] rug_span_z=[0.003,0.003] rug_h=0.003 rug_tilt=0.025 rug_uneven_prob=1.0
+  up  67%  walked  55.3 cm (median of up)  touchdowns 783  |  landing speed p50  257 p90  312 mm/s  jolt after td p50  19.6 p90  28.3  mid-swing   9.9 (deg/s per tick)  clearance p10  6.0 p50 19.3 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 79 % of the time: 0.87 s per step (stretches p50 0.94 s); a step every 1.11 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 16.7 p50 21.1 deg; peak in the swing p50 29.6 (lift-off / peak 71%)
+== soft rug
+gait z19_f (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] rug=true rug_hard_prob=0.0 rug_k_rot=[2.5,2.5] rug_span_rot=[0.08,0.08] rug_k_z=[2000.0,2000.0] rug_span_z=[0.006,0.006]
+  up  92%  walked  53.6 cm (median of up)  touchdowns 846  |  landing speed p50  251 p90  307 mm/s  jolt after td p50  18.7 p90  25.2  mid-swing   9.8 (deg/s per tick)  clearance p10  6.6 p50 16.6 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 81 % of the time: 0.96 s per step (stretches p50 0.98 s); a step every 1.18 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 19.6 p50 23.2 deg; peak in the swing p50 30.8 (lift-off / peak 75%)

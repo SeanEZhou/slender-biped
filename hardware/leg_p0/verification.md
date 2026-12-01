@@ -12,7 +12,7 @@ Raw results are in [`verification_report.json`](verification_report.json).
 | interference at neutral and stance | exact solid booleans between every pair of items on different links: printed parts, 4 servo dummies (case + main horn + idler horn), M3 horn-screw and M2 case-screw heads, connector keep-outs (plug + 12 mm cable bend) | ✅ no overlap > 1 mm³ |
 | real vendor servo in every pocket | the SO-ARM100 `STS3215_03a.step` (horns included) placed in all four joints, boolean against every printed part | ✅ zero overlap |
 | screw stack-ups (vs the SO-101 follower, same servo) | horn: M3×6 through a 3.5 mm arm, ≈2.5 mm into the horn (SO-101: same). case: M2×6 through 2.0 mm of wall under the head + 0.35 mm gap, ≈3.6 mm into the case (SO-101: 2.0 mm wall) | ✅ by construction (`fit.horn_screw`, `fit.case_screw`) |
-| range of motion | each joint swept in 5° steps from 0 to its sim target, same boolean check | yaw −20…30 ✅ · roll −14…30 ✅ · pitch −30…85 (target −35…100) ⚠ · knee 0…110 (target 0…120) ⚠ |
+| range of motion | each joint swept in 5° steps from 0 to its sim target, same boolean check | yaw −20…30 ✅ · roll −14…30 ✅ · pitch −30…70, hard stop at 75 (2026-11-30, the P04 stop pad; was the web edge at ~90) · target −35…100 ⚠ · knee 0…110 (target 0…120) ⚠ |
 | servo fit | pockets are the servo dummy grown by `fit.pocket_clearance` (0.35 mm per side), so each dummy fits its cradle by construction | ✅ |
 | fastener access | every screw sits on an outside face, or behind an access hole/counterbore reachable at the documented assembly step | ✅ by design; walk through it in `assembly.md` |
 | pad orientation | underside normal of the pad at the stance pose (hip 16°, knee 32°) | ✅ (0, 0, −1): level |

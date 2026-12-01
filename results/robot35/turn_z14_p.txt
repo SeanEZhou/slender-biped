@@ -1,0 +1,62 @@
+== nominal
+turn z14_p vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  57.6 deg (p10  39.7, p90  69.1; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 10.2 deg | yaw drift in the first walk  -0.3 deg
+        hip yaw during the turn: p5  +0.0 p95  +8.7 deg
+        hip yaw at the end: |L|, |R| median  7.2,  8.7 deg
+        held turn: 5.0 deg/s; pelvis moved 5.5 cm (p90 10.1) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 / 100 / 100 %  (walk / turn / walk) | turned  58.0 deg (p10  40.9, p90  82.4; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 12.1 deg | yaw drift in the first walk  -0.3 deg
+        hip yaw during the turn: p5  -0.2 p95  +8.4 deg
+        hip yaw at the end: |L|, |R| median  8.8,  7.1 deg
+        held turn: 5.0 deg/s; pelvis moved 9.1 cm (p90 14.1) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+== soft right side (flex_side_scale 1, 0.5)
+turn z14_p vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  39.1 deg (p10  20.6, p90  62.4; asked 12) | then walked -0.0 cm in 1.5 s, heading error at the end 20.5 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  +0.1 p95  +8.4 deg
+        hip yaw at the end: |L|, |R| median  7.0,  8.4 deg
+        held turn: 3.4 deg/s; pelvis moved 11.3 cm (p90 14.2) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 /  75 /  75 %  (walk / turn / walk) | turned  90.5 deg (p10  66.0, p90 122.1; asked 12) | then walked -0.3 cm in 1.5 s, heading error at the end 32.3 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  -5.6 p95  +8.2 deg
+        hip yaw at the end: |L|, |R| median  8.8,  6.6 deg
+        held turn: 7.9 deg/s; pelvis moved 17.6 cm (p90 23.7) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+== soft left side (0.5, 1)
+turn z14_p vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  88.8 deg (p10  70.2, p90 117.1; asked 12) | then walked -0.2 cm in 1.5 s, heading error at the end 31.5 deg | yaw drift in the first walk  -0.1 deg
+        hip yaw during the turn: p5  -0.7 p95  +8.7 deg
+        hip yaw at the end: |L|, |R| median  6.7,  8.6 deg
+        held turn: 7.7 deg/s; pelvis moved 13.3 cm (p90 19.6) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 / 100 / 100 %  (walk / turn / walk) | turned  44.1 deg (p10  33.4, p90  72.3; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 16.0 deg | yaw drift in the first walk  -0.1 deg
+        hip yaw during the turn: p5  +0.0 p95  +8.3 deg
+        hip yaw at the end: |L|, |R| median  8.7,  6.8 deg
+        held turn: 3.8 deg/s; pelvis moved 7.6 cm (p90 10.3) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+== from walk stops
+Traceback (most recent call last):
+  File "/home/sean/slender-biped/scripts/robot29/turn_eval.py", line 35, in <module>
+    k, v = kv.split("=", 1); x = json.loads(v)
+                                 ~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 348, in decode
+    raise JSONDecodeError("Extra data", s, end)
+json.decoder.JSONDecodeError: Extra data: line 1 column 11 (char 10)
+== from walk stops, soft right side
+Traceback (most recent call last):
+  File "/home/sean/slender-biped/scripts/robot29/turn_eval.py", line 35, in <module>
+    k, v = kv.split("=", 1); x = json.loads(v)
+                                 ~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 348, in decode
+    raise JSONDecodeError("Extra data", s, end)
+json.decoder.JSONDecodeError: Extra data: line 1 column 11 (char 10)
+== centre of mass 15 mm forward, soft right side
+turn z14_p vx 0.0 heading 12 deg | walk 0-2 s, turn to 12 s, walk to 15 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  52.2 deg (p10  41.3, p90  70.7; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 13.9 deg | yaw drift in the first walk  -0.1 deg
+        hip yaw during the turn: p5  +0.1 p95  +8.2 deg
+        hip yaw at the end: |L|, |R| median  7.1,  7.9 deg
+        held turn: 4.5 deg/s; pelvis moved 7.2 cm (p90 9.1) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 /  94 /  94 %  (walk / turn / walk) | turned  72.3 deg (p10  62.1, p90  97.9; asked 12) | then walked -0.2 cm in 1.5 s, heading error at the end 16.8 deg | yaw drift in the first walk  -0.2 deg
+        hip yaw during the turn: p5  -1.5 p95  +8.1 deg
+        hip yaw at the end: |L|, |R| median  8.4,  6.5 deg
+        held turn: 6.3 deg/s; pelvis moved 17.1 cm (p90 20.6) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg

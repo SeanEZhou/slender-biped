@@ -58,7 +58,7 @@ def body(c, k):
     hd_ = st.info["heading"] + jp.where(k == k1, sgn * np.radians(a.deg), 0.0) if (HC and not P2) else st.info["heading"]
     st = st.replace(info={**st.info, "cmd_goal": cg, "heading": hd_})
     st2 = wenv.step(st, pol(st.obs["state"])); dead = dead | (st2.done > 0); ps = st2.pipeline_state
-    return (st2, dead), (ps.qpos[:, 0:2], ps.qpos[:, 3:7], ps.qpos[:, 7:7 + nj][:, jp.array(iy)], dead, st2.info["heading"],
+    return (st2, dead), (ps.qpos[:, 0:2], ps.qpos[:, 3:7], env.qj(ps.qpos)[:, jp.array(iy)], dead, st2.info["heading"],
                          st2.info["tyaw"], st2.info["walking"])
 (st, dead), (xy, quat, qy, dd, hd, ty, wk) = jax.jit(lambda c: jax.lax.scan(body, c, jp.arange(nst)))((st, jp.zeros(N, bool)))
 xy, quat, qy, dd, hd, ty, wk = map(np.asarray, (xy, quat, qy, dd, hd, ty, wk))

@@ -130,6 +130,7 @@ leg. "Stance" = hip pitch 16°, knee 32°, where the pad is level.
 | P02 clamp tongue | PETG / PLA | flat, ribs up | none | 3 / 25 % |
 | P03 yaw bracket | PETG preferred | front web face down | tree supports under the round boss and saddle | 4 / 40 % |
 | P04 roll bracket | PETG preferred | pitch-cradle back face (−X) down, arms flat so horn holes print round | tree supports under both arms | 4 / 40 % |
+|  | **2026-11-30 revision** | The first P04 broke where the pitch cradle meets the web. The thigh swung forward unchecked, hit the web's front edge from below at ~90°, and pried the pitch-servo case (held only at its far end) off the web. Revised: cradle walls +1.5 mm, three 4 mm ribs on the web from its back edge into the idler arm, and a stop pad under the front of the web that stops hip flexion at **75°** (robot logs: at most 66° in 1121 runs). On the old orientation the web bends across the layer lines; printing on its side (outer cheek face down, supports in the servo pocket) puts the loads along them. | | 4 / 40 %, or 5 perimeters |
 | P05 thigh | PLA or PETG | on its side, one fork arm (+Y) on the bed; the body sits 0.9 mm up | tree supports under the body, tube and upper fork arm | 3 / 15 % (4 walls for loads) |
 | P06 shin | PLA or PETG | on its side, one fork arm (+Y) on the bed, tube along the bed | tree supports under the tube and upper fork arm | 3 / 15 % (4 walls for loads) |
 | P07 pad | PLA/PETG now, TPU 95A later | contact face (pitched 16°) on the bed, stem up | none | 3 / 30 % |

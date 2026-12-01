@@ -77,7 +77,7 @@ def main():
                              st2.info["phase"], st2.info.get("gate_held", jp.zeros(N, jp.int32)) > 0,
                              st2.pipeline_state.qpos[:, jnp_roll], st2.pipeline_state.qpos[:, 3:7])
 
-    jnp_roll = jp.array([7 + env.joints.index("L_hip_roll"), 7 + env.joints.index("R_hip_roll")])
+    jnp_roll = env.qa[jp.array([env.joints.index("L_hip_roll"), env.joints.index("R_hip_roll")])]
     (st, dead), (low, cz, w, dd, xy, ph, gh, hr, quat) = jax.jit(lambda c: jax.lax.scan(body, c, jp.arange(nst)))((st, jp.zeros(N, bool)))
     low, cz, w, dd, xy, ph, gh, hr, quat = map(np.asarray, (low, cz, w, dd, xy, ph, gh, hr, quat))
     w = np.degrees(w)

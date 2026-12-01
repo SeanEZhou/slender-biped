@@ -331,3 +331,9 @@ electronics/
 
 # 2026-11-29: pose-page keyframes and recordings (robot data with free-text notes; pull them, commit only by choice)
 hardware/leg_p0/software/keyframes/
+# rounds 37-39: the turner and walkers run on the robot (z16_f, z17_wp, z19_f) and round 39's candidates
+!runs/z16_f/params_0020M.pkl
+!runs/z17_wp/params_0015M.pkl
+!runs/z19_f/params_0020M.pkl
+!runs/z19_d/params_0020M.pkl
+!runs/z19_m/params_0020M.pkl

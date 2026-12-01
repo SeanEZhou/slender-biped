@@ -1,0 +1,24 @@
+== hard floor
+gait z9_a5m (params_0020M.pkl) sim robot vx 0.025 n 96 20s | c_K2ip settle_gate_u=[]
+  up  96%  walked  36.4 cm (median of up)  touchdowns 1447  |  landing speed p50  278 p90  312 mm/s  jolt after td p50  15.4 p90  20.7  mid-swing   6.3 (deg/s per tick)  clearance p10 22.2 p50 30.0 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 73 % of the time: 0.84 s per step (stretches p50 0.88 s); a step every 1.15 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 13.1 p50 16.3 deg; peak in the swing p50 28.8 (lift-off / peak 57%)
+== soft rug
+gait z9_a5m (params_0020M.pkl) sim robot vx 0.025 n 96 20s | c_K2ip settle_gate_u=[] rug=true rug_hard_prob=0.0 rug_k_rot=[2.5,2.5] rug_span_rot=[0.08,0.08] rug_k_z=[2000.0,2000.0] rug_span_z=[0.006,0.006]
+  up  46%  walked  47.3 cm (median of up)  touchdowns 756  |  landing speed p50  269 p90  298 mm/s  jolt after td p50   9.7 p90  14.1  mid-swing   6.4 (deg/s per tick)  clearance p10 13.7 p50 20.7 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 77 % of the time: 0.92 s per step (stretches p50 0.94 s); a step every 1.18 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 15.9 p50 19.2 deg; peak in the swing p50 30.4 (lift-off / peak 63%)
+== hard floor, uneven
+gait z9_a5m (params_0020M.pkl) sim robot vx 0.025 n 96 20s | c_K2ip settle_gate_u=[] rug=true rug_hard_prob=1.0 rug_h=0.004 rug_tilt=0.035 rug_uneven_prob=1.0
+  up  52%  walked  35.8 cm (median of up)  touchdowns 1407  |  landing speed p50  243 p90  301 mm/s  jolt after td p50  13.4 p90  20.7  mid-swing   6.4 (deg/s per tick)  clearance p10  0.0 p50 25.3 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 71 % of the time: 0.66 s per step (stretches p50 0.86 s); a step every 0.93 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 11.4 p50 17.3 deg; peak in the swing p50 28.7 (lift-off / peak 60%)
+== soft rug, uneven
+gait z9_a5m (params_0020M.pkl) sim robot vx 0.025 n 96 20s | c_K2ip settle_gate_u=[] rug=true rug_hard_prob=0.0 rug_k_rot=[2.5,2.5] rug_span_rot=[0.08,0.08] rug_k_z=[2000.0,2000.0] rug_span_z=[0.006,0.006] rug_h=0.004 rug_tilt=0.035 rug_uneven_prob=1.0
+  up   5%  walked  52.9 cm (median of up)  touchdowns 313  |  landing speed p50  263 p90  303 mm/s  jolt after td p50   9.5 p90  14.4  mid-swing   5.6 (deg/s per tick)  clearance p10  6.6 p50 23.2 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 74 % of the time: 0.83 s per step (stretches p50 0.92 s); a step every 1.12 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 14.5 p50 19.7 deg; peak in the swing p50 29.5 (lift-off / peak 67%)

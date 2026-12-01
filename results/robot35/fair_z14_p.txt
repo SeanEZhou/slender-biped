@@ -1,0 +1,20 @@
+== from walk stops
+turn z14_p vx 0.0 heading 12 deg | walk 0-0.1 s, turn to 10 s, walk to 13 s | n 32  turn_yaw False
+  left  up 100 / 100 / 100 %  (walk / turn / walk) | turned  66.0 deg (p10  34.9, p90  93.7; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 86.5 deg | yaw drift in the first walk  -6.6 deg
+        hip yaw during the turn: p5  -0.0 p95  +8.5 deg
+        hip yaw at the end: |L|, |R| median  7.1,  8.8 deg
+        held turn: 5.8 deg/s; pelvis moved 9.4 cm (p90 12.3) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 / 100 / 100 %  (walk / turn / walk) | turned  63.6 deg (p10  39.9, p90  78.7; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 53.1 deg | yaw drift in the first walk  +4.6 deg
+        hip yaw during the turn: p5  -0.2 p95  +8.4 deg
+        hip yaw at the end: |L|, |R| median  8.7,  7.0 deg
+        held turn: 5.6 deg/s; pelvis moved 10.7 cm (p90 13.6) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+== from walk stops, soft right side
+turn z14_p vx 0.0 heading 12 deg | walk 0-0.1 s, turn to 10 s, walk to 13 s | n 32  turn_yaw False
+  left  up 100 /  94 /  94 %  (walk / turn / walk) | turned  47.8 deg (p10  21.1, p90  60.5; asked 12) | then walked -0.1 cm in 1.5 s, heading error at the end 90.5 deg | yaw drift in the first walk  -5.5 deg
+        hip yaw during the turn: p5  -0.6 p95  +8.4 deg
+        hip yaw at the end: |L|, |R| median  7.0,  8.4 deg
+        held turn: 4.2 deg/s; pelvis moved 10.0 cm (p90 12.9) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg
+  right up 100 /  88 /  88 %  (walk / turn / walk) | turned 101.0 deg (p10  69.7, p90 134.2; asked 12) | then walked -0.2 cm in 1.5 s, heading error at the end 51.2 deg | yaw drift in the first walk  +4.6 deg
+        hip yaw during the turn: p5  -1.4 p95  +8.3 deg
+        hip yaw at the end: |L|, |R| median  8.7,  6.5 deg
+        held turn: 8.9 deg/s; pelvis moved 16.6 cm (p90 20.1) during the turn; walking at the end 0 %; reference twist at the end 0.0 deg

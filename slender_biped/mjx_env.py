@@ -97,6 +97,11 @@ class EnvConfig:
     # 4-5 deg slip onset at hip_roll k ~3.5-5.
     hidden_flex: tuple = ()
     dr_flex: tuple = (1.0, 1.0)
+    # 2026-11-29 round 35: one side's give can differ (pose keyframes: standing on the right leg the robot sags 10-11 deg
+    # past the rigid model, on the left 6-7; its right turns fall left). flex_side_scale: fixed k factors (L, R);
+    # dr_flex_side: each side's k times its own log-uniform factor from this range, per episode
+    flex_side_scale: tuple = (1.0, 1.0)
+    dr_flex_side: tuple = (1.0, 1.0)
     # 2026-11-13 (measuring.md E7, full body): entries may be (suffix, k, tau0, k2): k up to |tau| = tau0, k2 beyond.
     # flex_series: the servo damps its shaft (link + give), so the body can ring on the give; flex_tc: the give's time
     # constant, per episode U(dr_flex_tc) when set (structural damping c = k * tc)
@@ -142,6 +147,9 @@ class EnvConfig:
     drag_back_max: float = 0.0
     tilt_lim: float = 0.06             # rad: `tilt_lim` penalizes (deg^2) tilt past this, roll and backward pitch (forward pitch
                                        # counts half): leaning back-sideways tips the full body over a board corner (2026-11-13)
+    tilt_lim_fwd: float = 0.5          # forward pitch's weight in `tilt_lim`. 2026-11-29 round 36: on the robot the body pitches
+                                       # 6-8 deg further forward in single support than its joints say (sim ~1); z15_n, which
+                                       # leaned 3-4 deg further forward than z14_p in the sim, fell forward on every robot turn
     roll_lim: float = 0.07             # rad: pelvis roll above which `roll_lim` penalizes (deg^2); the robot's feet slip
                                        # inward from ~4-5 deg of sideways tilt and it tips at 6-7 (measuring.md E1)
     dr_latency_sub: tuple = (0, 6)     # 0-12 ms
@@ -163,6 +171,26 @@ class EnvConfig:
     # damping ratio. 0.004 / 1 is the hard floor; larger time constants let the pads sink in and rock (mats, carpet)
     dr_friction: tuple = (0.5, 1.2)
     dr_floor_tc: tuple = (0.004, 0.004)
+    # 2026-11-29 round 36: the floor-pad contacts' solimp (d0, dwidth, width[, mid, power]); () keeps the XML's
+    # (0.9, 0.97, 0.001: full stiffness after 1 mm, so even a soft time constant sinks the pad evenly and it stays
+    # flat). A rug's pile stiffens over millimetres: on the robot's rug the whole robot tips 5-7 deg forward over the
+    # stance toe at each mid-swing (results/robot36/NOTES.md)
+    floor_solimp: tuple = ()
+    # 2026-11-30 round 37: a compliant, uneven floor (slender_biped/rug.py: each sole on its own body with three unpowered
+    # joints, sink z / pitch / roll, sprung here). Per episode: a hard floor (prob rug_hard_prob; the joints locked
+    # within rug_lock of their rest) or a rug (stiffness log-uniform in rug_k_z N/m, rug_k_rot N*m/rad). The rest position
+    # is redrawn under each foot as it lifts off (uniform within +-rug_h m and +-rug_tilt rad pitch / roll, in episodes
+    # drawn with prob rug_uneven_prob): the floor a little higher, lower or tilted where that foot lands next.
+    rug: bool = False
+    rug_hard_prob: float = 0.35
+    rug_k_rot: tuple = (1.0, 20.0)
+    rug_k_z: tuple = (1500.0, 8000.0)
+    rug_lock: tuple = (0.0003, 0.003)
+    rug_span_z: tuple = (0.002, 0.008)   # a rug's travel past its rest before it bottoms out on the backing (m, uniform)
+    rug_span_rot: tuple = (0.05, 0.14)   # ... and its tilt (rad, uniform)
+    rug_h: float = 0.0
+    rug_tilt: float = 0.0
+    rug_uneven_prob: float = 1.0
     dr_floor_damp: tuple = (1.0, 1.0)
     # 2026-11-13 round 8: extra forward shift (m) of the pelvis centre of mass, uniform per walk, on top of the +-5 mm
     # (the robot's round-7 policies walk as the simulator does with the mass 1-2 cm further forward)
@@ -453,7 +481,11 @@ class SlenderBipedEnv(Env):
         if not xml.exists():
             xml = MODEL_DIR / f"{cfg.model}.xml"
         self.meta = json.loads((MODEL_DIR / f"{cfg.model}.json").read_text())
-        m = mujoco.MjModel.from_xml_path(str(xml))
+        if cfg.rug:
+            from . import rug as _rug
+            m = _rug.build(str(xml))
+        else:
+            m = mujoco.MjModel.from_xml_path(str(xml))
         m.opt.timestep = cfg.sim_dt
         m.opt.iterations = cfg.solver_iterations
         m.opt.ls_iterations = 2 * cfg.solver_iterations
@@ -463,10 +495,24 @@ class SlenderBipedEnv(Env):
                          mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, m.pair_geom2[i])}
                 if names in ({"floor", "L_tip"}, {"floor", "R_tip"}):
                     m.pair_dim[i] = cfg.tip_condim
+        if cfg.floor_solimp:
+            for i in range(m.npair):
+                names = {mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, m.pair_geom1[i]),
+                         mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, m.pair_geom2[i])}
+                if "floor" in names:
+                    si = list(cfg.floor_solimp) + list(m.pair_solimp[i][len(cfg.floor_solimp):])
+                    m.pair_solimp[i] = si[:5]
         self.mj_model = m
         self.sys = mjx.put_model(m)
         self.n_sub = int(round(cfg.ctrl_dt / cfg.sim_dt))
         self.nj = m.nu
+        from .rug import addresses as _addr
+        _qa, _va, self._rug = _addr(m)
+        self._contig = (self._rug is None and list(_qa) == list(range(7, 7 + m.nu)) and list(_va) == list(range(6, 6 + m.nu)))
+        self.qa, self.va = jp.array(_qa), jp.array(_va)         # the actuated joints' qpos / qvel addresses
+        if self._rug is not None:
+            self._rug_jnt = jp.array(self._rug["jnt"]); self._rug_q = jp.array(self._rug["qadr"])
+            self._rug_range0 = jp.array(m.jnt_range[self._rug["jnt"]])
         self.joints = self.meta["joints"]
         act = load_actuators()
         specs = [act["catalog"][act["assignments"][self.meta["cfg"]["actuator_set"]][j.split("_", 1)[1]]]
@@ -634,6 +680,14 @@ class SlenderBipedEnv(Env):
         kinv0 = jp.array([1.0 / fk[x][0] if x else 0.0 for x in sel])
         tau0 = jp.array([fk[x][1] if x and len(fk[x]) > 2 else 1e9 for x in sel])
         kinv2 = jp.array([1.0 / fk[x][2] if x and len(fk[x]) > 2 else (1.0 / fk[x][0] if x else 0.0) for x in sel])
+        isL = jp.array([j.startswith("L_") for j in self.joints])
+        if tuple(c.flex_side_scale) != (1.0, 1.0):            # round 35: a stiffer / softer side (k factor)
+            ks = jp.where(isL, c.flex_side_scale[0], c.flex_side_scale[1])
+            kinv0, kinv2 = kinv0 / ks, kinv2 / ks
+        if c.dr and tuple(c.dr_flex_side) != (1.0, 1.0):
+            lfs = jax.random.uniform(jax.random.fold_in(k[5], 35), (2,), minval=np.log(c.dr_flex_side[0]), maxval=np.log(c.dr_flex_side[1]))
+            ks = jp.exp(jp.where(isL, lfs[0], lfs[1]))
+            kinv0, kinv2 = kinv0 / ks, kinv2 / ks
         tc = (jax.random.uniform(jax.random.fold_in(k[5], 5), (), minval=c.dr_flex_tc[0], maxval=c.dr_flex_tc[1])
               if (c.dr and c.dr_flex_tc) else jp.array(c.flex_tc))
         fx = dict(flex_tau0=tau0, flex_tc=tc)
@@ -664,6 +718,30 @@ class SlenderBipedEnv(Env):
 
     def _steps(self, rng, lohi):
         return jax.random.randint(rng, (), int(lohi[0] / self.cfg.ctrl_dt), int(lohi[1] / self.cfg.ctrl_dt) + 1)
+
+    def qj(self, qpos):
+        """The actuated joints' positions from qpos (..., nq)."""
+        return qpos[..., 7:7 + self.nj] if self._contig else qpos[..., self.qa]
+
+    def vj(self, qvel):
+        return qvel[..., 6:6 + self.nj] if self._contig else qvel[..., self.va]
+
+    def _rug_draw(self, key, uneven):
+        c = self.cfg
+        lim = jp.array([c.rug_h, c.rug_tilt, c.rug_tilt])
+        return jax.random.uniform(key, (2, 3), minval=-1.0, maxval=1.0) * lim * uneven
+
+    def _rug_sys(self, info):
+        """This step's model: the rug joints' stiffness, rest and range."""
+        c = self.cfg; sy = self.sys
+        k = jp.stack([info["rug_k"][1], info["rug_k"][0], info["rug_k"][0]])
+        stiff = sy.jnt_stiffness.at[self._rug_jnt].set(jp.broadcast_to(k, (2, 3)))
+        spring = sy.qpos_spring.at[self._rug_q].set(info["rug_rest"])
+        lock = jp.array([c.rug_lock[0], c.rug_lock[1], c.rug_lock[1]])
+        span = jp.where(info["rug_hard"], lock, jp.stack([info["rug_span"][0], info["rug_span"][1], info["rug_span"][1]]))
+        rng_ = jp.clip(jp.stack([info["rug_rest"] - span, info["rug_rest"] + span], -1), self._rug_range0[..., :1], self._rug_range0[..., 1:])
+        jr = sy.jnt_range.at[self._rug_jnt].set(rng_)
+        return sy.replace(jnt_stiffness=stiff, qpos_spring=spring, jnt_range=jr)
 
     # ------------------------------------------------------------------ reset
     def reset(self, rng):
@@ -727,8 +805,8 @@ class SlenderBipedEnv(Env):
             vb = B["v"] + nv_ * jax.random.normal(kbk[3], (3,)) * jp.array([1.0, 1.0, 0.3])
             vb = jp.array([cy * vb[0] - sy * vb[1], sy * vb[0] + cy * vb[1], vb[2]])
             qvel_b = jp.zeros(self.sys.nv).at[0:3].set(vb).at[3:6].set(B["w"] + nw * jax.random.normal(kbk[4], (3,)))
-            qvel_b = qvel_b.at[6:6 + self.nj].set(B["qd"])
-        qpos = qpos.at[3:7].set(quat).at[7:7 + self.nj].set(qj)
+            qvel_b = qvel_b.at[self.va].set(B["qd"])
+        qpos = qpos.at[3:7].set(quat).at[self.qa].set(qj)
         data = self._data0.replace(qpos=qpos, qvel=jp.zeros(self.sys.nv))
         data = mjx.kinematics(self.sys, data)
         low, _ = self._tip_low(data)
@@ -799,6 +877,15 @@ class SlenderBipedEnv(Env):
             hold_on=jp.array(False), wp_f=data.qvel[4], gate_wf=jp.array(0.0), gate_rs=jp.array(0.0), gate_wa=jp.zeros(2),
             vib=self._vib_sample(jax.random.fold_in(kb4, 11)),
         )
+        if self._rug is not None:              # round 37: this episode's floor
+            kr = jax.random.split(jax.random.fold_in(k7, 37), 7)
+            info["rug_span"] = jp.stack([jax.random.uniform(kr[5], minval=c.rug_span_z[0], maxval=c.rug_span_z[1]),
+                                         jax.random.uniform(kr[6], minval=c.rug_span_rot[0], maxval=c.rug_span_rot[1])])
+            lu = lambda kk, lohi: jp.exp(jax.random.uniform(kk, minval=np.log(lohi[0]), maxval=np.log(lohi[1])))  # noqa: E731
+            info["rug_hard"] = jax.random.uniform(kr[0]) < c.rug_hard_prob
+            info["rug_k"] = jp.stack([lu(kr[1], c.rug_k_rot), lu(kr[2], c.rug_k_z)])
+            info["rug_uneven"] = (jax.random.uniform(kr[3]) < c.rug_uneven_prob).astype(float)
+            info["rug_rest"] = jp.zeros((2, 3))       # starts on a flat spot; redrawn at each lift-off
         if self._bank is not None:
             sw_ = lambda x: jp.where(info["mirror"], self._swap(x), x)   # noqa: E731  (actions: the policy's frame)
             tgt = B["tgt"]
@@ -939,7 +1026,7 @@ class SlenderBipedEnv(Env):
         q_tab = q_ref if self.ref is not None else None
         if c.ref_anchor and self.ref is not None:            # round 27: the reference re-anchored to the legs
             st_b = st_ref.astype(bool)
-            q_meas = state.pipeline_state.qpos[7:7 + self.nj] + state.info["q_off"]
+            q_meas = self.qj(state.pipeline_state.qpos) + state.info["q_off"]
             ev_ = jp.any(anc_st & ~st_b) | (walking_next & ~walking0)
             anc = jp.where(ev_, jp.clip(q_meas - q_ref, -c.ref_anchor_max, c.ref_anchor_max) * self._anc_mask, anc)
             dfrac = jp.mod(phase_next - state.info["phase"], 2 * jp.pi) / (2 * jp.pi)
@@ -1043,8 +1130,8 @@ class SlenderBipedEnv(Env):
             data, q_tgt, v_tgt, acc, flex, flex_v, rs = carry
             cmd = jp.where(i < s_["latency"], cmd_prev, cmd_now)
             q_tgt, v_tgt = target_update(q_tgt, v_tgt, cmd)
-            q = data.qpos[7:7 + self.nj] + flex + state.info["q_off"]
-            qd = data.qvel[6:6 + self.nj]
+            q = self.qj(data.qpos) + flex + state.info["q_off"]
+            qd = self.vj(data.qvel)
             e = q_tgt - q
             e = jp.sign(e) * jp.maximum(jp.abs(e) - s_["deadzone"], 0.0)
             u_req = kp * e - c.kd * qd
@@ -1056,7 +1143,7 @@ class SlenderBipedEnv(Env):
                 flex = flex + flex_v * dt
             if c.ring:
                 data, rs = ring_sub(data, q_tgt, rs)
-            data = mjx.step(self.sys, data.replace(ctrl=tau))
+            data = mjx.step(sys_s, data.replace(ctrl=tau))
             if c.hidden_flex and not c.flex_series:
                 flex = flex + (tau * s_["flex_kinv"] - flex) * min(1.0, dt / 0.01)
             acc = dict(tau2=acc["tau2"] + jp.sum((tau / self.ts) ** 2) / self.n_sub,
@@ -1078,6 +1165,7 @@ class SlenderBipedEnv(Env):
                 dist = jp.maximum((data0.qpos[0:2] - i_["drag_x0"]) @ i_["drag_dir"], 0.0)
                 f_ext = f_ext.at[0:2].add(-i_["drag_dir"] * jp.minimum(i_["drag_k"] * dist, c.drag_back_max))
             data0 = data0.replace(xfrc_applied=jp.zeros_like(data0.xfrc_applied).at[1, :3].set(f_ext))
+        sys_s = self._rug_sys(state.info) if self._rug is not None else self.sys
         (data, q_tgt, v_tgt, acc, flex, flex_v, rs), _ = jax.lax.scan(
             sub, (data0, state.info["q_tgt"], state.info["v_tgt"], acc0, state.info["flex"], state.info["flex_v"],
                   state.info["ring"]), jp.arange(self.n_sub))
@@ -1143,6 +1231,9 @@ class SlenderBipedEnv(Env):
         slip = jp.sum(jp.where(contact & info["contact_prev"], jp.sum(tip_v[:, :2] ** 2, -1), 0.0))
         touchdown = contact & ~info["contact_prev"]
         liftoff = ~contact & info["contact_prev"]
+        if self._rug is not None:      # round 37: where each foot lands next is a little higher / lower / tilted
+            new_rest = self._rug_draw(jax.random.fold_in(info["rng"], 37), info["rug_uneven"])
+            info["rug_rest"] = jp.where(liftoff[:, None], new_rest, info["rug_rest"])
         lift_pos = jp.where(liftoff[:, None], centre, info["lift_pos"])
         air = info["air_time"] + c.ctrl_dt
         air_rew = jp.sum(jp.where(touchdown, jp.clip(air - c.air_time_target, -0.3, 0.3), 0.0))
@@ -1271,7 +1362,7 @@ class SlenderBipedEnv(Env):
         if self.ref is not None:
             clear_err = jp.where(moving, jp.sum(jp.where(st_ref, 0.0, jp.maximum(z_ref - jp.maximum(low, 0.0), 0.0) ** 2)) * 1e4, 0.0)
             ref_terms = dict(
-                ref_q=jp.exp(-jp.sum(self.ref_w * (data.qpos[7:7 + self.nj] - q_ref) ** 2) / c.ref_sigma_q),
+                ref_q=jp.exp(-jp.sum(self.ref_w * (self.qj(data.qpos) - q_ref) ** 2) / c.ref_sigma_q),
                 ref_tip=jp.exp(-jp.sum((jp.maximum(low, 0.0) - z_ref) ** 2) / c.ref_sigma_tip),
                 ref_contact=jp.mean(contact == st_ref),
                 # step-and-settle (2026-11-08): body rotation rate while the reference has both boards down
@@ -1282,7 +1373,7 @@ class SlenderBipedEnv(Env):
                 # that moves its weight across late (q7_v5 on the robot) pays; corrections at other times are free
                 late_shift=jp.where(moving, jp.sum(liftoff) * jp.maximum(
                     jp.abs(q_ref[self._iroll[0]] - q_ref[self._iroll[1]])
-                    - jp.abs(data.qpos[7 + self._iroll[0]] - data.qpos[7 + self._iroll[1]]), 0.0) ** 2, 0.0))
+                    - jp.abs(self.qj(data.qpos)[self._iroll[0]] - self.qj(data.qpos)[self._iroll[1]]), 0.0) ** 2, 0.0))
         else:
             ref_terms = dict(ref_q=0.0, ref_tip=0.0, ref_contact=0.0, settle=0.0, ref_swing=0.0, late_shift=0.0)
         if c.ref_relax:                                      # round 26: off-nominal states relax the reference
@@ -1314,8 +1405,8 @@ class SlenderBipedEnv(Env):
             saturation=acc["sat"],
             overspeed=acc["over"],
             action_rate=jp.sum((action - info["last_act"]) ** 2),
-            joint_vel=jp.sum(data.qvel[6:6 + self.nj] ** 2),
-            pose=jp.sum((data.qpos[7:7 + self.nj] - self.q_nom) ** 2),
+            joint_vel=jp.sum(self.vj(data.qvel) ** 2),
+            pose=jp.sum((self.qj(data.qpos) - self.q_nom) ** 2),
             slip=slip,
             feet_air_time=air_rew * stepping,
             contact_phase=jp.where(stepping, jp.mean(contact == want_contact), 0.0),
@@ -1350,7 +1441,7 @@ class SlenderBipedEnv(Env):
             board_yaw=jp.sum(jax.vmap(lambda R: _quat_rot_t(quat, R[:, 0])[1] ** 2)(data.geom_xmat[self.tip_gid])),
             roll_lim=(jp.maximum(jp.abs(jp.arctan2(g_body[1], -g_body[2])) - c.roll_lim, 0.0) * 57.3) ** 2,
             tilt_lim=(jp.maximum(jp.sqrt(jp.arctan2(g_body[1], -g_body[2]) ** 2 + (jp.arctan2(-g_body[0], -g_body[2])
-                      * jp.where(g_body[0] < 0, 1.0, 0.5)) ** 2) - c.tilt_lim, 0.0) * 57.3) ** 2,
+                      * jp.where(g_body[0] < 0, 1.0, c.tilt_lim_fwd)) ** 2) - c.tilt_lim, 0.0) * 57.3) ** 2,
             narrow=(jp.maximum(c.narrow_min - jp.abs(_quat_rot_t(quat, centre[0] - centre[1])[1]), 0.0) * 100.0) ** 2,
             alive=1.0,
             termination=0.0,
@@ -1494,8 +1585,8 @@ class SlenderBipedEnv(Env):
             w_body = jp.clip(w_body, -c.gyro_range, c.gyro_range)
         if c.gyro_lpf > 0:
             w_body = info["w_f"]
-        q = data.qpos[7:7 + self.nj] + info["flex"] + info["q_off"] - self.q_nom
-        qd = data.qvel[6:6 + self.nj]
+        q = self.qj(data.qpos) + info["flex"] + info["q_off"] - self.q_nom
+        qd = self.vj(data.qvel)
         k = jax.random.split(rng, 4)
         n = c.obs_noise
         g_n = g_body + n * 0.03 * jax.random.normal(k[0], (3,))

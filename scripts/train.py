@@ -417,7 +417,7 @@ def install_lcp(coef, n_sensor, idx=""):
     ppo_losses.compute_ppo_loss = loss
 
 
-def install_anchor_mirror(env, anchor, anchor_restore, anchor_vx, mirror):
+def install_anchor_mirror(env, anchor, anchor_restore, anchor_vx, mirror, anchor_calm=(), anchor_wz=0.02):
     """2026-11-22 (round 29): two extra policy losses for fine-tunes.
     anchor: keep the start checkpoint's walking. Fine-tunes from a good policy drifted away from it (round 27: the
     start/stop fine-tunes from z0 lost its pace and steadiness on the robot; round 28: even a control fine-tune without
@@ -453,7 +453,14 @@ def install_anchor_mirror(env, anchor, anchor_restore, anchor_vx, mirror):
         if anchor > 0:
             mu0 = jax.lax.stop_gradient(mean_act(norm0, pol0, x))
             w = jnp.clip((x[..., i_vx] - anchor_vx[0]) / (anchor_vx[1] - anchor_vx[0]), 0.0, 1.0)
-            w = w * jnp.clip(1.0 - jnp.abs(x[..., i_vx + 2]) / 0.02, 0.0, 1.0)   # not while turning (wz)
+            if anchor_wz > 0:
+                w = w * jnp.clip(1.0 - jnp.abs(x[..., i_vx + 2]) / anchor_wz, 0.0, 1.0)   # not while turning (wz)
+            if anchor_calm:
+                t0, ts, w0, ws = anchor_calm
+                tilt = jnp.arccos(jnp.clip(-x[..., 2] / jnp.linalg.norm(x[..., 0:3], axis=-1), -1.0, 1.0))
+                wxy = jnp.linalg.norm(x[..., 3:5], axis=-1)
+                w = w * jnp.exp(-(jax.nn.relu(tilt - t0) / ts) ** 2 - (jax.nn.relu(wxy - w0) / ws) ** 2)
+                metrics = dict(metrics, anchor_w=jnp.mean(w))
             la = jnp.mean(w * jnp.sum((mu - mu0) ** 2, -1))
             metrics = dict(metrics, anchor_mse=la)
             total = total + anchor * la
@@ -515,6 +522,10 @@ def main():
     ap.add_argument("--anchor", type=float, default=0.0, help="round 29: pull the mean action toward the start policy's "
                     "while walking (see install_anchor_mirror)")
     ap.add_argument("--anchor-params", default="", help="the policy to anchor to (default: --init)")
+    ap.add_argument("--anchor-calm", default="", help="round 39: tilt0,tilt_scale,w0,w_scale: the anchor only while calm "
+                    "(see install_anchor_mirror)")
+    ap.add_argument("--anchor-wz", type=float, default=0.02, help="round 39: the anchor is off while |wz command| > this "
+                    "(0 = never: walkers, whose wz input is the heading correction)")
     ap.add_argument("--anchor-vx", default="0.01,0.02", help="commanded vx where the anchor fades in (lo,hi m/s)")
     ap.add_argument("--mirror", type=float, default=0.0, help="round 29: left/right symmetry loss on the mean action")
     ap.add_argument("--lcp-idx", default="", help='LCP over only these state inputs, "lo:hi" (3:6 = the gyro); "" = all sensors')
@@ -564,7 +575,8 @@ def main():
         if a.anchor > 0:
             with open(a.anchor_params or a.init, "rb") as f:
                 anc = widen(pickle.load(f), env)
-        install_anchor_mirror(env, a.anchor, anc, [float(v) for v in a.anchor_vx.split(",")], a.mirror)
+        install_anchor_mirror(env, a.anchor, anc, [float(v) for v in a.anchor_vx.split(",")], a.mirror,
+                              tuple(float(v) for v in a.anchor_calm.split(",")) if a.anchor_calm else (), a.anchor_wz)
 
     net = functools.partial(ppo_networks.make_ppo_networks, policy_hidden_layer_sizes=(128, 128, 128, 128),
                             value_hidden_layer_sizes=(256, 256, 256, 256, 256),

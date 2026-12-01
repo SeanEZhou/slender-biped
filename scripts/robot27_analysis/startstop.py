@@ -44,7 +44,7 @@ def body(c, k):
     cg = jp.where((k >= ks) & (k < kg), jp.zeros_like(goal), goal)
     st = st.replace(info={**st.info, "cmd_goal": cg})
     st2 = wenv.step(st, W(st.obs["state"])); dead = dead | (st2.done > 0); ps = st2.pipeline_state
-    return (st2, dead), (ps.qpos[:, 3:7], st2.info["phase"], ps.qpos[:, 7:7 + nj] + st2.info.get("flex", jp.zeros((N, nj))),
+    return (st2, dead), (ps.qpos[:, 3:7], st2.info["phase"], env.qj(ps.qpos) + st2.info.get("flex", jp.zeros((N, nj))),
                          dead, st2.info["walking"])
 (st, dead), (quat, ph, q, dd, wk) = jax.jit(lambda c: jax.lax.scan(body, c, jp.arange(nst)))((st, jp.zeros(N, bool)))
 quat, ph, q, dd, wk = map(np.asarray, (quat, ph, q, dd, wk))

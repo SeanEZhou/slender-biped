@@ -1,0 +1,8 @@
+z14_p_cx30.npz               up L 100 R  94 % | phasic give +0.8 deg | peak pitch +14.1
+z14_p_nom.npz                up L 100 R 100 % | phasic give +0.9 deg | peak pitch +8.3
+z15_n_cx30.npz               up L  69 R  69 % | phasic give -0.0 deg | peak pitch +17.2
+z15_n_nom.npz                up L 100 R 100 % | phasic give +1.3 deg | peak pitch +12.1
+z16_f_cx30.npz               up L 100 R 100 % | phasic give +1.0 deg | peak pitch +9.6
+z16_f_nom.npz                up L 100 R  94 % | phasic give +0.7 deg | peak pitch +5.9
+z16_c_cx30.npz               up L 100 R 100 % | phasic give +1.1 deg | peak pitch +6.0
+z16_c_nom.npz                up L 100 R  94 % | phasic give -0.1 deg | peak pitch +2.8
