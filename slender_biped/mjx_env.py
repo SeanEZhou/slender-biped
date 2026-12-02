@@ -191,6 +191,22 @@ class EnvConfig:
     rug_h: float = 0.0
     rug_tilt: float = 0.0
     rug_uneven_prob: float = 1.0
+    # 2026-12-02 round 41: terrain variety (slender_biped/terrain.py). Per foot a pebble (3 x 3 cm box) and a ridge (a
+    # 2 cm-radius capsule lying flat: a cable, a rug's fold), world-fixed, moved at each lift-off of that foot to near
+    # where it lands next (bump_ahead m along the heading from the lift-off spot, +-bump_side sideways, any yaw): with
+    # probability bump_prob one of the two (each half the time), its top U(0.4, 1) x bump_h m above the floor.
+    bump_prob: float = 0.0
+    bump_h: float = 0.008
+    bump_ahead: tuple = (-0.03, 0.11)
+    bump_side: float = 0.03
+    # difficulty levels (legged_gym's terrain curriculum): each env has a level 0..terr_levels-1, kept across its
+    # episodes; the per-landing unevenness (rug_h, rug_tilt, bump_prob, bump_h) is scaled by level / (terr_levels - 1).
+    # A level goes up once an episode has run terr_up_s s without a fall, and down at each fall. terr_flat of the envs
+    # stay at level 0 (flat, even ground). Levels start uniform in 0..terr_start. 0 = off (full unevenness everywhere).
+    terr_levels: int = 0
+    terr_up_s: float = 12.0
+    terr_flat: float = 0.25
+    terr_start: int = 3
     dr_floor_damp: tuple = (1.0, 1.0)
     # 2026-11-13 round 8: extra forward shift (m) of the pelvis centre of mass, uniform per walk, on top of the +-5 mm
     # (the robot's round-7 policies walk as the simulator does with the mass 1-2 cm further forward)
@@ -481,9 +497,13 @@ class SlenderBipedEnv(Env):
         if not xml.exists():
             xml = MODEL_DIR / f"{cfg.model}.xml"
         self.meta = json.loads((MODEL_DIR / f"{cfg.model}.json").read_text())
+        from . import terrain as _terrain
+        edit = _terrain.add_bumps if cfg.bump_prob > 0 else None
         if cfg.rug:
             from . import rug as _rug
-            m = _rug.build(str(xml))
+            m = _rug.build(str(xml), edit=edit)
+        elif edit is not None:
+            m = _terrain.compile_with_bumps(xml)
         else:
             m = mujoco.MjModel.from_xml_path(str(xml))
         m.opt.timestep = cfg.sim_dt
@@ -543,6 +563,17 @@ class SlenderBipedEnv(Env):
         kid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_KEY, "stand")
         self.qpos0 = jp.array(m.key_qpos[kid])
         self._data0 = mjx.make_data(m)
+        self._bump = None
+        if cfg.bump_prob > 0:                  # round 41: the pebbles' mocap slots and contact slots, per foot
+            d_ = mujoco.MjData(m)
+            mid = np.array([[m.body_mocapid[m.body(f"{S}_{k_}").id] for k_ in _terrain.KINDS] for S in "LR"])
+            dmx = mjx.forward(mjx.put_model(m), mjx.make_data(m))
+            cg = np.asarray(dmx._impl.contact.geom)
+            bg = [{m.geom(f"{S}_{k_}").id for k_ in _terrain.KINDS} for S in "LR"]
+            mask = np.array([[(a in bg[f]) or (b in bg[f]) for a, b in cg] for f in range(2)])
+            top = np.array([_terrain.TOP[k_] for k_ in _terrain.KINDS])
+            self._bump = dict(mid=jp.array(mid), mask=jp.array(mask), top=jp.array(top), park=_terrain.PARK_Z)
+            del d_
         global TIP_PAIRS
         self.tip_pairs = np.array([i for i in range(m.npair)
                                    if {mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, m.pair_geom1[i]),
@@ -877,6 +908,12 @@ class SlenderBipedEnv(Env):
             hold_on=jp.array(False), wp_f=data.qvel[4], gate_wf=jp.array(0.0), gate_rs=jp.array(0.0), gate_wa=jp.zeros(2),
             vib=self._vib_sample(jax.random.fold_in(kb4, 11)),
         )
+        if c.terr_levels:                      # round 41: this env's difficulty level (kept across its episodes)
+            kt = jax.random.split(jax.random.fold_in(k7, 41), 2)
+            info["terr_flat"] = jax.random.uniform(kt[0]) < c.terr_flat
+            lvl0 = jax.random.randint(kt[1], (), 0, min(c.terr_start, c.terr_levels - 1) + 1)
+            info["terr_lvl"] = jp.where(info["terr_flat"], 0, lvl0).astype(jp.int32)
+            info["terr_t"] = jp.array(0.0)
         if self._rug is not None:              # round 37: this episode's floor
             kr = jax.random.split(jax.random.fold_in(k7, 37), 7)
             info["rug_span"] = jp.stack([jax.random.uniform(kr[5], minval=c.rug_span_z[0], maxval=c.rug_span_z[1]),
@@ -921,7 +958,8 @@ class SlenderBipedEnv(Env):
 
     def _metric_keys(self):
         return ["r_" + k for k in self.cfg.rw] + ["sat_frac", "overspeed_frac", "peak_tau_frac", "touchdowns",
-                                                   "both_contact", "vx", "height", "vy_avg_abs", "air_frac", "swing_clear"]
+                                                   "both_contact", "vx", "height", "vy_avg_abs", "air_frac", "swing_clear"] + \
+            (["terr_lvl"] if self.cfg.terr_levels else [])
 
     # ------------------------------------------------------------------ step
     def step(self, state: State, action):
@@ -1227,13 +1265,40 @@ class SlenderBipedEnv(Env):
         z = data.qpos[2]
         low, centre = self._tip_low(data)
         contact = low < 0.0015
+        if self._bump is not None:             # round 41: standing on a pebble / ridge counts as down
+            cd_ = data._impl.contact.dist
+            contact = contact | jp.any(self._bump["mask"] & (cd_[None, :] < 0.0015), axis=1)
         tip_v = (centre - info["tip_prev"]) / c.ctrl_dt
         slip = jp.sum(jp.where(contact & info["contact_prev"], jp.sum(tip_v[:, :2] ** 2, -1), 0.0))
         touchdown = contact & ~info["contact_prev"]
         liftoff = ~contact & info["contact_prev"]
+        terr_s = (info["terr_lvl"] / max(c.terr_levels - 1, 1)) if c.terr_levels else 1.0   # round 41: difficulty
         if self._rug is not None:      # round 37: where each foot lands next is a little higher / lower / tilted
-            new_rest = self._rug_draw(jax.random.fold_in(info["rng"], 37), info["rug_uneven"])
+            new_rest = self._rug_draw(jax.random.fold_in(info["rng"], 37), info["rug_uneven"] * terr_s)
             info["rug_rest"] = jp.where(liftoff[:, None], new_rest, info["rug_rest"])
+        if self._bump is not None:     # round 41: a pebble or ridge near where the lifting foot lands next
+            kb_ = jax.random.split(jax.random.fold_in(info["rng"], 41), 6)
+            q_ = data.qpos[3:7]
+            yaw_ = jp.arctan2(2 * (q_[0] * q_[3] + q_[1] * q_[2]), 1 - 2 * (q_[2] ** 2 + q_[3] ** 2))
+            dx = jax.random.uniform(kb_[0], (2,), minval=c.bump_ahead[0], maxval=c.bump_ahead[1])
+            dy = jax.random.uniform(kb_[1], (2,), minval=-c.bump_side, maxval=c.bump_side)
+            px = centre[:, 0] + jp.cos(yaw_) * dx - jp.sin(yaw_) * dy
+            py = centre[:, 1] + jp.sin(yaw_) * dx + jp.cos(yaw_) * dy
+            use = jax.random.uniform(kb_[2], (2,)) < c.bump_prob * terr_s
+            kind = (jax.random.uniform(kb_[3], (2,)) < 0.5).astype(jp.int32)          # 0 pebble, 1 ridge
+            h = jax.random.uniform(kb_[4], (2,), minval=0.4, maxval=1.0) * c.bump_h * terr_s
+            a_ = jax.random.uniform(kb_[5], (2,), minval=-jp.pi, maxval=jp.pi)
+            mp, mq = data.mocap_pos, data.mocap_quat
+            for f in range(2):
+                for kk in range(2):
+                    on = use[f] & (kind[f] == kk)
+                    z_ = jp.where(on, h[f] - self._bump["top"][kk], self._bump["park"])
+                    pos_ = jp.array([px[f], py[f], z_])
+                    quat_ = jp.array([jp.cos(a_[f] / 2), 0.0, 0.0, jp.sin(a_[f] / 2)])
+                    i_ = self._bump["mid"][f, kk]
+                    mp = mp.at[i_].set(jp.where(liftoff[f], pos_, mp[i_]))
+                    mq = mq.at[i_].set(jp.where(liftoff[f], quat_, mq[i_]))
+            data = data.replace(mocap_pos=mp, mocap_quat=mq)
         lift_pos = jp.where(liftoff[:, None], centre, info["lift_pos"])
         air = info["air_time"] + c.ctrl_dt
         air_rew = jp.sum(jp.where(touchdown, jp.clip(air - c.air_time_target, -0.3, 0.3), 0.0))
@@ -1458,6 +1523,14 @@ class SlenderBipedEnv(Env):
         nan = jp.any(jp.isnan(data.qpos)) | jp.any(jp.isnan(data.qvel))
         done = (fallen | nan).astype(float)
         terms["termination"] = done
+        if c.terr_levels:                      # round 41: level up after terr_up_s s without a fall, down at a fall
+            first = (state.info["steps"] == 0) if "steps" in state.info else jp.array(False)
+            t_prev = jp.where(first, 0.0, info["terr_t"])
+            t_now = t_prev + c.ctrl_dt
+            up = (t_prev < c.terr_up_s) & (t_now >= c.terr_up_s)
+            lvl = info["terr_lvl"] + up.astype(jp.int32) - (done > 0).astype(jp.int32)
+            info["terr_lvl"] = jp.where(info["terr_flat"], 0, jp.clip(lvl, 0, c.terr_levels - 1)).astype(jp.int32)
+            info["terr_t"] = t_now
         reward = sum(rw.get(k, 0.0) * v for k, v in terms.items())   # (older runs' rw lack newer terms)
         reward = jp.where(nan, -rw["alive"], reward)
 
@@ -1556,6 +1629,8 @@ class SlenderBipedEnv(Env):
         for k, v in terms.items():
             if k in rw:
                 metrics["r_" + k] = rw[k] * v
+        if c.terr_levels:
+            metrics["terr_lvl"] = info["terr_lvl"].astype(float)
         metrics.update(sat_frac=acc["sat"], overspeed_frac=acc["over"], peak_tau_frac=acc["peak"],
                        touchdowns=jp.sum(touchdown).astype(float), both_contact=jp.all(contact).astype(float),
                        vx=v_body[0], height=z, vy_avg_abs=jp.abs(v_avg[1]),

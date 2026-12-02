@@ -19,10 +19,21 @@ Commands (one JSON object per line): {"cmd": "mode", "j": "L_knee", "mode": "sof
 {"cmd": "speed", "dps": 10}, {"cmd": "torque", "j": ..., "pct": 30}, {"cmd": "deadband", "deg": 3},
 {"cmd": "goto", "q": {joint: deg}}, {"cmd": "stop_motion"}, {"cmd": "save", "note": ...},
 {"cmd": "rec", "on": true, "label": ...}, {"cmd": "quit"}.
+
+Zero mode (2026-12-01, the phone's ZERO page): {"cmd": "zero_goto"} holds every joint and moves all to 0 (straight legs:
+robot held up or lying down), {"cmd": "nudge", "j": ..., "deg": +-0.2} moves one joint's target by that much (up to
+ZERO_MARGIN past its limits, since a joint whose zero is off may need it), {"cmd": "set_zero"} (optionally "j": one joint)
+makes where the joints are now read as 0: per joint, its target (a held joint: where the servo is told to be; the servo
+holds within its deadband, ~0.1-0.6 deg off under the leg's weight) or, for a free joint, its measured angle (mean of
+the last 10 reads) is added to its software zero in servo_zero.yaml (biped_bench.load_zero; history in servo_zero_history.csv), refused if any shift is
+over MAX_ZERO_SHIFT deg. Nothing moves when a zero is set, and no servo EEPROM is written. {"cmd": "zero_undo"} puts
+back the zeros from before the last set_zero of this session.
     python pose_tool.py              (normally started by robot_server.py)
+    python pose_tool.py --hold       the ZERO page: torque on at once, every joint holding where it is
 """
 from __future__ import annotations
 
+import collections
 import json
 import math
 import queue
@@ -34,6 +45,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+import biped_bench as bb
 import feetech_bench as fb
 import policy_stand as ps
 
@@ -42,6 +54,8 @@ OUT = HERE / "keyframes"
 HZ = 50
 JOG_HOLD_S = 0.4          # a jog stops unless repeated within this
 TEMP_WARN = 60
+ZERO_MARGIN = 8.0         # deg past a joint's limits that nudges may reach (zero mode)
+MAX_ZERO_SHIFT = 12.0     # deg: a bigger zero change is refused (a wrong joint or a slipped horn: check the hardware)
 
 
 def out(obj):
@@ -81,6 +95,9 @@ def main():
     pct = np.full(n, 100.0)                     # torque limit per joint (%), soft joints only
     soft_pct = np.full(n, 30.0)
     jog_dir, jog_t = np.zeros(n), np.zeros(n)
+    qbuf = collections.deque(maxlen=10)         # recent readings, for setting a zero
+    zero = dict(bus.cfg.get("zero_deg") or {})  # software zeros in effect (deg; biped_bench.load_zero)
+    zero_prev = None                            # the zeros before the last set_zero (zero_undo)
     rate = np.full(n, 10.0)                     # deg/s per joint (a goto scales them so all arrive together)
     state = dict(speed=10.0, deadband=3.0, rec=None, rec_f=None, rec_label="")
 
@@ -102,6 +119,8 @@ def main():
                 pass
         cmds.put({"cmd": "quit"})
     threading.Thread(target=reader, daemon=True).start()
+    if "--hold" in sys.argv[1:]:                # the ZERO page: every joint on torque, holding where it is
+        cmds.put({"cmd": "mode_all", "mode": "hold"})
 
     def idx(j):
         if j not in names:
@@ -125,6 +144,42 @@ def main():
             if mode[k] == "free":
                 bus.torque(i, True)
         mode[k] = m
+
+    def shift_zero(new_zero):
+        """Make new_zero (deg per joint, from the bench configs' own zero) the software zeros: write servo_zero.yaml,
+        log the change, and move every reading / target by the change so nothing moves."""
+        old = dict(zero)
+        txt = ("# Software zeros (deg per joint): the angle, as bench_config*.yaml read it, that reads as 0. Written by\n"
+               "# pose_tool.py (the phone's ZERO page); applied by biped_bench.merged_cfg to every tool. Kept on the robot:\n"
+               "# scripts/pi_sync.sh never overwrites it. Delete a line (or the file) to go back to the config's zero.\n"
+               f"updated: {time.strftime('%Y-%m-%d %H:%M:%S')}\nzero_deg:\n"
+               + "".join(f"  {nm}: {new_zero[nm]:+.2f}\n" for nm in names if abs(new_zero.get(nm, 0.0)) >= 0.005))
+        tmp = bb.ZERO_FILE.with_suffix(".tmp")
+        tmp.write_text(txt)
+        tmp.replace(bb.ZERO_FILE)
+        hist = bb.ZERO_FILE.with_name("servo_zero_history.csv")
+        new_h = not hist.exists()
+        with hist.open("a") as fh:
+            if new_h:
+                fh.write("time,joint,old_deg,new_deg,shift_deg\n")
+            for k, nm in enumerate(names):
+                d = new_zero.get(nm, 0.0) - old.get(nm, 0.0)
+                if abs(d) >= 0.005:
+                    fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')},{nm},{old.get(nm, 0.0):.2f},{new_zero.get(nm, 0.0):.2f},{d:.2f}\n")
+        moved = []
+        for k, nm in enumerate(names):
+            d = new_zero.get(nm, 0.0) - old.get(nm, 0.0)
+            if abs(d) < 0.005:
+                continue
+            j = bus.cfg["joints"][nm]
+            j["center"] = j["center"] + j["direction"] * d * fb.COUNTS_PER_DEG     # the readings move by -d
+            q[k] -= d; cmd[k] -= d; goal[k] -= d
+            for qq in qbuf:
+                qq[k] -= d
+            moved.append(f"{nm} {d:+.1f}")
+        zero.clear()
+        zero.update({nm: v for nm, v in new_zero.items() if abs(v) >= 0.005})
+        return moved
 
     def keyframe(note, g):
         t = time.strftime("%Y%m%d_%H%M%S")
@@ -150,6 +205,7 @@ def main():
             try:
                 qr, _ = sv.read()
                 q = np.degrees(qr)
+                qbuf.append(q.copy())
             except IOError as e:
                 say(f"servo read failed ({e}); retrying")
             g = w = None
@@ -170,6 +226,7 @@ def main():
                     elif op == "mode_all":
                         for k in range(n):
                             set_mode(k, c["mode"])
+                        say(f"all joints {c['mode']}" + (" (torque on, holding where they are)" if c["mode"] == "hold" else ""))
                     elif op == "jog":
                         k = idx(c["j"])
                         if mode[k] != "free":
@@ -198,6 +255,49 @@ def main():
                                 if mode[k] != "free":
                                     goal[k] = tgt[k]; rate[k] = max(0.2, state["speed"] * d[k] / d.max())
                             say(f"moving to the pose: {d.max():.0f} deg at most, {d.max() / state['speed']:.1f} s")
+                    elif op == "zero_goto":       # zero mode: every joint held and moved to 0 together
+                        for k in range(n):
+                            set_mode(k, "hold")
+                        d = np.abs(cmd)
+                        if d.max() > 0.05:
+                            for k in range(n):
+                                goal[k] = 0.0; rate[k] = max(0.2, state["speed"] * d[k] / d.max())
+                            say(f"all joints to 0: {d.max():.0f} deg at most, {d.max() / state['speed']:.1f} s")
+                    elif op == "nudge":
+                        k = idx(c["j"])
+                        if mode[k] != "free":
+                            jog_dir[k] = 0
+                            goal[k] = float(np.clip(goal[k] + float(np.clip(float(c["deg"]), -5.0, 5.0)),
+                                                    lo[k] - ZERO_MARGIN, hi[k] + ZERO_MARGIN))
+                            rate[k] = max(state["speed"], 5.0)
+                    elif op == "set_zero":
+                        if len(qbuf) < 5:
+                            raise ValueError("no recent readings")
+                        # a held joint: its target (the servo sits within its deadband of it, 1-6 counts off under
+                        # the leg's weight: using the reading would move the zero by that sag on every set); free: the reading
+                        qm = np.where(np.array([m == "free" for m in mode]), np.mean(np.array(qbuf), axis=0), cmd)
+                        pick = [idx(c["j"])] if c.get("j") else range(n)
+                        shift = {names[k]: float(qm[k]) for k in pick if abs(qm[k]) >= 0.1}
+                        big = [f"{nm} {v:+.1f}" for nm, v in shift.items() if abs(v) > MAX_ZERO_SHIFT]
+                        if big:
+                            say(f"zero NOT set: {', '.join(big)} deg is more than {MAX_ZERO_SHIFT:.0f} deg from the old zero "
+                                "(wrong joint, or a slipped horn?); nothing changed")
+                        elif not shift:
+                            say("zero unchanged: every joint already reads 0 (within 0.1 deg)")
+                        else:
+                            zero_prev = dict(zero)
+                            new_zero = dict(zero)
+                            for nm, v in shift.items():
+                                new_zero[nm] = new_zero.get(nm, 0.0) + v
+                            moved = shift_zero(new_zero)
+                            say("ZERO SET (here now reads 0): " + ", ".join(moved) + " deg. Saved in servo_zero.yaml")
+                    elif op == "zero_undo":
+                        if zero_prev is None:
+                            say("nothing to undo in this session")
+                        else:
+                            moved = shift_zero(zero_prev)
+                            zero_prev = None
+                            say("zeros put back: " + (", ".join(moved) + " deg" if moved else "no change"))
                     elif op == "stop_motion":
                         goal[:] = cmd; jog_dir[:] = 0
                     elif op == "save":
@@ -259,7 +359,8 @@ def main():
                      "lo": [float(v) for v in lo], "hi": [float(v) for v in hi], "speed": state["speed"],
                      "deadband": state["deadband"], "moving": bool(np.any(np.abs(goal - cmd) > 0.05)),
                      "imu": None if g is None else {"tilt": round(tl, 2), "roll": round(roll, 2), "pitch": round(pitch, 2)},
-                     "rec": state["rec"].name if state["rec"] is not None else None, "hot": hot})
+                     "rec": state["rec"].name if state["rec"] is not None else None, "hot": hot,
+                     "zero": {nm: round(zero.get(nm, 0.0), 2) for nm in names}, "zero_margin": ZERO_MARGIN})
             t_next += dt
             time.sleep(max(0.0, t_next - time.perf_counter()))
             if time.perf_counter() - t_next > 0.2:

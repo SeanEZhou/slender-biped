@@ -161,6 +161,7 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
     <button class="btn" id="abort" disabled><span>ABORT</span></button>
     <button class="btn" id="logBtn"><span>LOG</span></button>
     <button class="btn" id="poseBtn"><span>POSE</span></button>
+    <button class="btn" id="zeroBtn"><span>ZERO</span></button>
   </div>
 </div>
 
@@ -351,6 +352,11 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
   $("poseBtn").addEventListener("click", () => {
     if (["starting", "ready", "zeroing", "engaged"].includes(S.state)) { S.msg = "Stop the policy (TERMINATE) before posing."; render(); return; }
     location.href = "pose.html";
+  });
+  // 2026-12-01: the ZERO page (all servos to 0, nudge, set new software zeros); only while no policy runs
+  $("zeroBtn").addEventListener("click", () => {
+    if (["starting", "ready", "zeroing", "engaged"].includes(S.state)) { S.msg = "Stop the policy (TERMINATE) before zeroing."; render(); return; }
+    location.href = "zero.html";
   });
   document.addEventListener("contextmenu", e => e.preventDefault());
 

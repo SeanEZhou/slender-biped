@@ -20,8 +20,10 @@ RS=(rsync -az --prune-empty-dirs
 ssh "$HOST" "mkdir -p $DEST/runs $DEST/results $DEST/hardware/leg_p0 $DEST/hardware/imu"
 "${RS[@]}" slender_biped models scripts "$HOST:$DEST/"
 "${RS[@]}" --include '*.json' --exclude '*' results/ "$HOST:$DEST/results/"
-# imu_mount.yaml: the Pi calibrates its own IMU (on its I2C pins); never overwrite it with the PC's
-"${RS[@]}" --exclude imu_mount.yaml hardware/leg_p0/software "$HOST:$DEST/hardware/leg_p0/"
+# imu_mount.yaml: the Pi calibrates its own IMU (on its I2C pins); never overwrite it with the PC's. Likewise the servo
+# zeros set on the phone's ZERO page (servo_zero.yaml and its history, 2026-12-01)
+"${RS[@]}" --exclude imu_mount.yaml --exclude servo_zero.yaml --exclude servo_zero_history.csv --exclude servo_zero.tmp \
+    hardware/leg_p0/software "$HOST:$DEST/hardware/leg_p0/"
 "${RS[@]}" --include '*.py' --exclude '*' hardware/imu/ "$HOST:$DEST/hardware/imu/"
 # the runner's default run: its config is read even when another policy runs
 for run in hw_stand_push2 "$@"; do

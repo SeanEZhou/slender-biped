@@ -337,3 +337,6 @@ hardware/leg_p0/software/keyframes/
 !runs/z19_f/params_0020M.pkl
 !runs/z19_d/params_0020M.pkl
 !runs/z19_m/params_0020M.pkl
+# round 41: the terrain policies tested on the robot (z21_tc, z21_te)
+!runs/z21_tc/params_0030M.pkl
+!runs/z21_te/params_0030M.pkl

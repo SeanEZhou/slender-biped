@@ -32,6 +32,7 @@ import feetech_bench as fb
 
 HERE = Path(__file__).resolve().parent
 LEGS = {"L": HERE / "bench_config.yaml", "R": HERE / "bench_config_right.yaml"}
+ZERO_FILE = HERE / "servo_zero.yaml"          # 2026-12-01: software zeros set on the robot (load_zero)
 BOTH_ADDUCT_LIMIT = -4.0     # deg; README: both legs adducting together collide beyond ~5 deg (1 deg margin)
 
 STANCE = dict(hip_pitch=16, knee=32)          # pad level (leg_p0 README)
@@ -85,6 +86,17 @@ ROUTINES = {
 }
 
 
+def load_zero():
+    """2026-12-01: software zeros from the phone's ZERO page (pose_tool.py set_zero): per joint, the angle (deg, as the
+    bench configs read it) that reads as 0. Lives on the robot only (scripts/pi_sync.sh never overwrites it); no
+    servo EEPROM is written."""
+    try:
+        z = fb.yaml.safe_load(ZERO_FILE.read_text()) or {}
+    except FileNotFoundError:
+        return {}
+    return {str(k): float(v) for k, v in (z.get("zero_deg") or {}).items()}
+
+
 def merged_cfg():
     cfgs = {s: fb.load_cfg(p) for s, p in LEGS.items()}
     for key in ("port", "baudrate"):
@@ -95,6 +107,12 @@ def merged_cfg():
     ids = [j["id"] for j in cfg["joints"].values()]
     if len(set(ids)) != len(ids):
         sys.exit(f"duplicate servo IDs across the two configs: {ids}")
+    cfg["zero_deg"] = {}
+    for n, deg in load_zero().items():               # the new zero = the config's center moved by that angle
+        if n in cfg["joints"] and deg:
+            j = cfg["joints"][n]
+            j["center"] = j["center"] + j["direction"] * deg * fb.COUNTS_PER_DEG
+            cfg["zero_deg"][n] = deg
     return cfg
 
 

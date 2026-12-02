@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Cinderella · Zero</title>
+<style>
+/* 2026-12-01: the ZERO page. All 10 servos to 0 (straight legs), nudge each until the leg really is straight / square,
+   then hold SET ZERO for 2 s: where the joints are now reads as 0 from then on. Software zeros (servo_zero.yaml on the
+   robot, used by every tool); no servo EEPROM is written. Runs in the same pose_tool.py session as the POSE page. */
+@font-face { font-family: "Orbitron"; src: url("Orbitron.ttf") format("truetype"); font-weight: 400 900; }
+:root {
+  --bg: #000; --panel: #070d18; --ink: #ffffff; --dim: #7f93ad; --blue: #1d7cff; --blue-hi: #49b6ff; --cyan: #5fe3ff;
+  --line: rgba(73, 182, 255, .45); --warn: #ffb347; --bad: #ff5a6a; --ok: #43f2a7;
+  --mono: ui-monospace, "Roboto Mono", "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font-family: "Orbitron", "Segoe UI", system-ui, sans-serif; font-size: 13px; letter-spacing: .04em;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+header a { color: var(--blue-hi); text-decoration: none; font-size: 12px; border: 1px solid var(--line); padding: 6px 10px; border-radius: 6px; }
+header h1 { font-size: 15px; letter-spacing: .25em; margin: 0; flex: 1; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); display: inline-block; }
+.dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+.label { font-size: 10px; color: var(--dim); letter-spacing: .14em; text-transform: uppercase; line-height: 1.5; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+button { font-family: inherit; font-weight: 700; letter-spacing: .12em; color: #fff; background: #0b1a33; border: 1px solid var(--line);
+  border-radius: 8px; padding: 10px 12px; font-size: 12px; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .35; }
+button.primary { background: var(--blue); border-color: var(--blue-hi); }
+button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.joints { display: grid; gap: 6px; }
+.joint { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; background: #02060d; border-radius: 8px; padding: 8px; }
+.joint .name { font-size: 12px; letter-spacing: .14em; }
+.joint .read { font-family: var(--mono); font-size: 16px; letter-spacing: 0; text-align: right; }
+.joint .read.off { color: var(--warn); }
+.joint .sub { grid-column: 1 / -1; font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0; }
+.nudge { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.nudge button { padding: 12px 4px; font-size: 13px; letter-spacing: 0; font-family: var(--mono); }
+.hold { position: relative; overflow: hidden; width: 100%; padding: 18px 12px; font-size: 14px; border-color: var(--warn); color: var(--warn); background: #1a1206; }
+.hold .fill { position: absolute; inset: 0; width: 0; background: rgba(255, 179, 71, .35); pointer-events: none; }
+.hold span { position: relative; }
+.msgs { font-family: var(--mono); font-size: 11px; color: var(--dim); white-space: pre-wrap; letter-spacing: 0; max-height: 110px; overflow-y: auto; }
+.warn { color: var(--warn); }
+.hidden { display: none !important; }
+input[type=range] { width: 100%; accent-color: var(--blue-hi); }
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">&larr; DRIVE</a>
+  <a href="pose.html">POSE</a>
+  <h1>ZERO</h1>
+  <span class="dot" id="link"></span>
+</header>
+
+<div class="panel">
+  <div class="row">
+    <button class="primary grow" id="startBtn">START: TORQUE ON</button>
+    <button class="grow hidden" id="stopBtn">LEAVE</button>
+  </div>
+  <p class="label" style="margin:8px 0 0">START switches every servo's torque on, holding where it is. Hold the robot up by the pelvis or lay it on its back: ALL TO 0 straightens both legs. Then nudge each joint until the leg is really straight and square, and hold SET ZERO.</p>
+</div>
+
+<div class="panel">
+  <button class="primary" id="allZero" style="width:100%">ALL TO 0</button>
+  <p class="label" id="status" style="margin:6px 0 0;color:var(--cyan)"></p>
+  <div class="row" style="margin-top:8px"><span class="label grow">Speed</span><span class="num" id="spdVal">10 deg/s</span></div>
+  <input type="range" id="spd" min="2" max="20" step="1" value="10" aria-label="Speed">
+  <div class="row" style="margin-top:4px"><span class="label grow">Tilt</span><span class="num" id="tilt">--</span></div>
+</div>
+
+<div class="panel">
+  <div class="joints" id="joints"></div>
+</div>
+
+<div class="panel">
+  <button class="hold" id="setZero"><div class="fill" id="fill"></div><span id="setLabel">HOLD 2 S: SET ZERO HERE</span></button>
+  <div class="row" style="margin-top:8px">
+    <button class="grow" id="undo">UNDO LAST SET</button>
+  </div>
+  <p class="label" style="margin:8px 0 0">Every joint's TARGET now becomes its 0 (a free joint: its angle; joints already within 0.1° are left alone; a change over 12° is refused). Nothing moves. Saved on the robot in servo_zero.yaml. A held joint reads up to ~0.5° off its target: the servo's deadband under the leg's weight (1 count = 0.09°), normal; amber = more than 1° off.</p>
+</div>
+
+<div class="panel">
+  <div class="msgs" id="msgs"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const store = { get(k, d) { try { const v = localStorage.getItem("cin_" + k); return v === null ? d : v; } catch (e) { return d; } } };
+  const sameOrigin = location.protocol.startsWith("http") && location.port === "8765";
+  const cfg = { host: store.get("host", sameOrigin ? location.host : ""), token: store.get("token", "") };
+  const base = () => "http://" + cfg.host.replace(/^https?:\/\//, "").replace(/\/+$/, "") + "/api/";
+  const $ = (id) => document.getElementById(id);
+  async function api(path, body, timeout = 2500) {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const r = await fetch(base() + path, { method: body === undefined ? "GET" : "POST", signal: ctl.signal, cache: "no-store",
+        headers: Object.assign({ "Content-Type": "application/json" }, cfg.token ? { "X-Token": cfg.token } : {}),
+        body: body === undefined ? undefined : JSON.stringify(body) });
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  const send = (o, what) => api("pose/cmd", o).then((r) => { if (what) note(r && r.ok ? what : "NOT SENT: " + (r && r.on ? "rejected" : "press START first")); return r; })
+    .catch(() => note("NOT SENT: no link to the robot"));
+  let noteT = 0; const note = (t) => { $("status").textContent = t; noteT = Date.now(); };
+  const STEPS = [-1, -0.2, 0.2, 1];
+  const fmt = (v) => (v >= 0 ? "+" : "") + v.toFixed(1) + "°";
+
+  let S = null, on = false, built = false;
+  function build(names) {
+    const box = $("joints"); box.innerHTML = "";
+    for (const n of names) {
+      const d = document.createElement("div"); d.className = "joint"; d.dataset.j = n;
+      d.innerHTML = `<div class="name">${n.replace(/_/g, " ").toUpperCase()}</div><div class="read" data-k="q">--</div>
+        <div class="sub" data-k="sub">--</div><div class="nudge"></div>`;
+      const nb = d.querySelector(".nudge");
+      for (const s of STEPS) {
+        const b = document.createElement("button"); b.textContent = (s > 0 ? "+" : "−") + Math.abs(s);
+        b.setAttribute("aria-label", `${n} ${s > 0 ? "plus" : "minus"} ${Math.abs(s)} degrees`);
+        b.addEventListener("click", () => send({ cmd: "nudge", j: n, deg: s }, `sent: ${n} ${s > 0 ? "+" : ""}${s}°`));
+        nb.appendChild(b);
+      }
+      box.appendChild(d);
+    }
+    built = true;
+  }
+
+  function render() {
+    $("link").classList.toggle("on", on);
+    $("startBtn").classList.toggle("hidden", on); $("stopBtn").classList.toggle("hidden", !on);
+    const dis = !S;
+    for (const id of ["allZero", "setZero", "undo", "spd"]) $(id).disabled = dis;
+    if (!S) { document.querySelectorAll(".nudge button").forEach((b) => { b.disabled = true; }); $("tilt").textContent = "--"; return; }
+    if (!built) build(S.joints);
+    S.joints.forEach((n, i) => {
+      const d = document.querySelector(`.joint[data-j="${n}"]`); if (!d) return;
+      const r = d.querySelector('[data-k="q"]'); r.textContent = fmt(S.q[i]); r.classList.toggle("off", Math.abs(S.q[i] - S.goal[i]) > 1.0);
+      const z = (S.zero && S.zero[n]) || 0;
+      d.querySelector('[data-k="sub"]').textContent = `target ${fmt(S.goal[i])}  ·  ${S.mode[i]}  ·  load ${(S.load[i] / 10).toFixed(0)}%` +
+        (Math.abs(z) >= 0.005 ? `  ·  zero moved ${fmt(z)}` : "");
+      d.querySelectorAll(".nudge button").forEach((b) => { b.disabled = S.mode[i] === "free"; });
+    });
+    $("tilt").textContent = S.imu ? `roll ${fmt(S.imu.roll)} (L+)  pitch ${fmt(S.imu.pitch)} (fwd+)` : "no IMU";
+  }
+
+  let lastMsgs = "";
+  async function poll() {
+    if (!cfg.host) { $("msgs").textContent = "Set the robot's address on the DRIVE page (⚙ > ROBOT ADDRESS)."; return; }
+    try {
+      const r = await api("pose/state");
+      on = !!r.on; S = r.state || null;
+      const m = (r.msgs || []).join("\n");
+      if (m !== lastMsgs) { $("msgs").textContent = m; lastMsgs = m; }
+    } catch (e) { on = false; S = null; $("msgs").textContent = "No link to " + cfg.host; }
+    render();
+  }
+  setInterval(poll, 200); poll();
+
+  $("startBtn").addEventListener("click", async () => { const r = await api("pose/start", { hold: true }).catch((e) => ({ msg: String(e) })); note(r.msg || ""); });
+  $("stopBtn").addEventListener("click", async () => { await api("pose/stop", {}).catch(() => {}); });
+  $("spd").addEventListener("input", (e) => { $("spdVal").textContent = e.target.value + " deg/s"; });
+  $("spd").addEventListener("change", (e) => send({ cmd: "speed", dps: Number(e.target.value) }));
+  $("allZero").addEventListener("click", () => send({ cmd: "zero_goto" }, "sent: all joints to 0"));
+  $("undo").addEventListener("click", () => send({ cmd: "zero_undo" }, "sent: undo"));
+
+  // SET ZERO: press and hold 2 s (the fill shows the progress); letting go early cancels
+  const HOLD_MS = 2000; const btn = $("setZero"); let t0 = 0, raf = 0, done = false;
+  const tick = () => {
+    const f = Math.min(1, (performance.now() - t0) / HOLD_MS); $("fill").style.width = (f * 100) + "%";
+    if (f >= 1 && !done) { done = true; send({ cmd: "set_zero" }, "sent: set zero"); $("setLabel").textContent = "ZERO SET"; if (navigator.vibrate) navigator.vibrate(80); return; }
+    if (!done) raf = requestAnimationFrame(tick);
+  };
+  btn.addEventListener("pointerdown", (e) => { e.preventDefault(); if (btn.disabled) return; btn.setPointerCapture(e.pointerId);
+    t0 = performance.now(); done = false; $("setLabel").textContent = "KEEP HOLDING..."; raf = requestAnimationFrame(tick); });
+  const end = () => { cancelAnimationFrame(raf); $("fill").style.width = "0";
+    setTimeout(() => { $("setLabel").textContent = "HOLD 2 S: SET ZERO HERE"; }, done ? 1200 : 0); };
+  for (const ev of ["pointerup", "pointercancel"]) btn.addEventListener(ev, end);
+  document.addEventListener("contextmenu", (e) => e.preventDefault());
+})();
+</script>
+</body>
+</html>

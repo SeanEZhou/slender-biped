@@ -1,0 +1,30 @@
+== nominal (n 48)
+gait z21_g0 (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[]
+  up  96%  walked  42.1 cm (median of up)  touchdowns 890  |  landing speed p50  282 p90  341 mm/s  jolt after td p50  29.1 p90  38.6  mid-swing  10.0 (deg/s per tick)  clearance p10 15.9 p50 26.1 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 74 % of the time: 0.86 s per step (stretches p50 0.90 s); a step every 1.16 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 17.0 p50 20.5 deg; peak in the swing p50 29.6 (lift-off / peak 69%)
+== soft rug (n 48)
+gait z21_g0 (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] rug=true rug_hard_prob=0.0 rug_k_rot=[2.5,2.5] rug_span_rot=[0.08,0.08] rug_k_z=[2000.0,2000.0] rug_span_z=[0.006,0.006]
+  up  96%  walked  50.7 cm (median of up)  touchdowns 864  |  landing speed p50  263 p90  319 mm/s  jolt after td p50  18.5 p90  25.2  mid-swing  10.0 (deg/s per tick)  clearance p10  7.8 p50 18.5 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 80 % of the time: 0.94 s per step (stretches p50 0.96 s); a step every 1.17 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 19.7 p50 23.0 deg; peak in the swing p50 30.7 (lift-off / peak 75%)
+== robot-like: offsets + step errors 0.3 + firm uneven rug (n 128)
+gait z21_g0 (params_0020M.pkl) sim robot vx 0.02 n 128 24s | c_K2ip settle_gate_u=[] hidden_off=[["knee",-0.09,0.0,0.015],["hip_pitch",0.0,0.0,0.015],["hip_roll",-0.02,0.02,0.02],["ankle_roll",-0.02,0.02,0.02]] dr_com_y=[-0.01,0.01] dr_com_x=[0.0,0.01] step_err=[0.3,0.02,0.03] rug=true rug_hard_prob=0.0 rug_k_rot=[8.0,8.0] rug_span_rot=[0.05,0.05] rug_k_z=[4000.0,4000.0] rug_span_z=[0.003,0.003] rug_h=0.003 rug_tilt=0.025 rug_uneven_prob=1.0
+  up  53%  walked  55.9 cm (median of up)  touchdowns 1850  |  landing speed p50  265 p90  320 mm/s  jolt after td p50  20.3 p90  28.0  mid-swing  10.6 (deg/s per tick)  clearance p10  6.1 p50 20.5 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 77 % of the time: 0.85 s per step (stretches p50 0.92 s); a step every 1.09 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 16.2 p50 21.1 deg; peak in the swing p50 29.6 (lift-off / peak 71%)
+== step errors 0.5 / 1.1 / 1.7 deg (n 128)
+gait z21_g0 (params_0020M.pkl) sim robot vx 0.02 n 128 24s | c_K2ip settle_gate_u=[] step_err=[0.5,0.02,0.03]
+  up  76%  walked  43.4 cm (median of up)  touchdowns 2104  |  landing speed p50  284 p90  340 mm/s  jolt after td p50  28.9 p90  37.1  mid-swing  11.0 (deg/s per tick)  clearance p10 15.2 p50 26.4 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 74 % of the time: 0.85 s per step (stretches p50 0.90 s); a step every 1.15 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 16.2 p50 20.3 deg; peak in the swing p50 29.5 (lift-off / peak 69%)
+== sideways shoves 0.04-0.08 m/s every 3-5 s (n 128)
+gait z21_g0 (params_0020M.pkl) sim robot vx 0.02 n 128 24s | c_K2ip settle_gate_u=[] push_dv=[0.04,0.08] push_dur=[0.15,0.15] push_lat=1.0 push_interval_s=[3.0,5.0] push_walk=true
+  up  94%  walked  43.3 cm (median of up)  touchdowns 2325  |  landing speed p50  284 p90  338 mm/s  jolt after td p50  29.2 p90  38.4  mid-swing  10.4 (deg/s per tick)  clearance p10 16.1 p50 26.3 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 74 % of the time: 0.85 s per step (stretches p50 0.90 s); a step every 1.15 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 16.9 p50 20.5 deg; peak in the swing p50 29.6 (lift-off / peak 69%)

@@ -20,6 +20,10 @@ the runner still applies (tilt cut-out, IMU silence, bus errors), and its CSV lo
                wait for the Pi's green LED to stop blinking before switching the power off
     POSE       (pose.html) pose_tool.py: jog the 10 servos, push them by hand (soft / free), save keyframes and recordings
                to keyframes/; never while a policy runs
+    ZERO       (zero.html, the same pose_tool.py session) all joints to 0, nudge each, then hold SET ZERO 2 s: where they
+               are reads as 0 from then on (software zeros in servo_zero.yaml, used by every tool; no EEPROM writes)
+    FALLS      past the runner's tilt cut-out every joint holds where it stopped (clamped to its limits); STAND UP then
+               ramps to the stance
 
 If the phone goes quiet for 2 s while the policy runs (app closed, Wi-Fi lost), the server stops the walking (p) and the
 policy keeps balancing in place. If this server dies, the runner's terminal closes, which the runner reads as q.
@@ -178,6 +182,9 @@ class Robot:
             self.state, self.msg = "engaged", "Policy active: FORWARD / LEFT / RIGHT (tap: stays on, tap again to stop; hold: only while held)."
         elif s.startswith("STOPPED: holding") or s.startswith("aborted: holding"):
             self.state, self.msg = "holding", "Policy off. Holding the stance pose (torque on)."
+        elif s.startswith("FAULT") and "tipped over" in s:     # 2026-12-01: past the tilt cut-out, held where it stopped
+            self.state, self.msg = "fault", ("Tipped over (" + s[s.find("(") + 1:s.find(")")] + "): every joint holds "
+                                             "where it stopped. Pick the robot up, then STAND UP for the stance.")
         elif s.startswith("FAULT"):
             self.state, self.msg = "fault", s.split(":")[0] + ": holding the stance pose. " + s[s.find("(") + 1:s.find(")")]
         elif s.startswith("SAFETY STOP") or s.startswith("could not command"):
@@ -291,7 +298,8 @@ class Robot:
 class Pose:
     """2026-11-29: the POSE page's session: pose_tool.py owns the servo bus and the IMU (JSON lines on stdin / stdout).
     Never while a policy runs. Keyframes and recordings land in keyframes/ (listed here even when the tool is off)."""
-    CMDS = {"mode", "mode_all", "jog", "target", "speed", "torque", "deadband", "goto", "stop_motion", "save", "rec"}
+    CMDS = {"mode", "mode_all", "jog", "target", "speed", "torque", "deadband", "goto", "stop_motion", "save", "rec",
+            "zero_goto", "nudge", "set_zero", "zero_undo"}     # 2026-12-01: the ZERO page
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -303,14 +311,17 @@ class Pose:
     def running(self):
         return self.proc is not None and self.proc.poll() is None
 
-    def start(self):
+    def start(self, hold=False):
+        """hold (the ZERO page): torque on at once, every joint holding where it is."""
         with self.lock:
             if self.running():
-                return True, "pose mode already on"
+                if hold:
+                    self.send({"cmd": "mode_all", "mode": "hold"})
+                return True, "pose mode already on" + (": all joints to hold" if hold else "")
             if ROBOT.proc and ROBOT.proc.poll() is None:
                 return False, "a policy is running: TERMINATE it first"
             self.state, self.msgs = None, []
-            self.proc = subprocess.Popen([PY, "-u", POSE_TOOL], cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            self.proc = subprocess.Popen([PY, "-u", POSE_TOOL] + (["--hold"] if hold else []), cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
             threading.Thread(target=self._reader, args=(self.proc,), daemon=True).start()
             return True, "pose mode starting"
@@ -451,7 +462,7 @@ class Handler(BaseHTTPRequestHandler):
         elif cmd == "shutdown":
             ok, msg = ROBOT.shutdown()
         elif cmd == "pose/start":
-            ok, msg = POSE.start()
+            ok, msg = POSE.start(bool(req.get("hold")))
             return self._json({"ok": bool(ok), "msg": msg, **POSE.status()})
         elif cmd == "pose/stop":
             ok, msg = POSE.stop()

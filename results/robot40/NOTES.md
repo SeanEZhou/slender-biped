@@ -74,3 +74,132 @@ Tests (results/robot40/walk_*.txt; vx 0.02, 24 s ≈ 20 steps, gate-free):
 | sideways shoves, 0.04-0.08 m/s every 3-5 s (new) | 128 |
 
 The references are z19_f and z9_a5m on m4.
+
+## Results (results/robot40/walk_*.txt; % still up after 24 s, cm walked by the robots still up)
+
+| run | nominal (48) | soft rug (48) | robot-like (128) | step errors (128) | shoves 0.04-0.08 (128) |
+|---|---|---|---|---|---|
+| z9_a5m (m4) | 98 / 44 | 96 / 48 | 58 / 49 | 85 / 44 | 98 / 44 |
+| z19_f | 96 / 45 | 92 / 53 | 59 / 57 | 86 / 46 | 95 / 46 |
+| z20_a (RELAX) | 96 / 50 | 90 / 58 | 49 / 61 | 79 / 50 | 95 / 51 |
+| z20_b (LAT shoves 0.02-0.07) | 96 / 44 | 92 / 56 | **68** / 56 | 78 / 45 | 96 / 45 |
+| z20_c (shoves 0.03-0.10) | 94 / 46 | 90 / 55 | 62 / 57 | 77 / 46 | 93 / 46 |
+| z20_e (hip-roll step errors 2.6°) | 96 / 45 | 92 / 53 | 63 / 56 | 79 / 45 | 91 / 45 |
+| z20_g (small shoves + step errors on 50 % of steps) | 96 / 48 | 92 / 60 | 57 / 61 | 82 / 48 | 93 / 48 |
+| z20_h (z20_b's recipe, seed 1) | 94 / 45 | 90 / 55 | 59 / 58 | 80 / 45 | 94 / 46 |
+| z20_j (small shoves + hip-roll errors, anchor 1.0) | 98 / 44 | 96 / 52 | 65 / 57 | 79 / 45 | 95 / 45 |
+| z20_k (from z9_a5m: RB + small shoves + forward-lean hold 0.75) | 100 / 45 | 88 / 55 | 52 / 55 | 84 / 46 | 95 / 46 |
+| z20_l (z20_c's recipe, seed 1) | 94 / 47 | 88 / 61 | 56 / 62 | 77 / 49 | 95 / 49 |
+
+- **The sim doesn't separate z19_f from z9_a5m,** although the robot does (no forward falls). The shove test at 0.04-0.08 m/s
+  is too easy, so a harder one (0.08-0.14 m/s) was added.
+- **RELAX makes things worse.** Freed from the reference when it leans, z20_a takes longer strides and falls more in the
+  robot-like test (49 against 59 %) and with step errors. RELAX was dropped from the rest of the round:
+  scripts/robot40c_queue.sh replaces z20_c and z20_d with these:
+
+  | run | adds |
+  |---|---|
+  | z20_c | bigger shoves, no RELAX |
+  | z20_e | bigger hip-roll step errors (2.6° std on 30 % of steps) |
+- **z20_b (small sideways shoves) is the first clear gain in the robot-like test:** 68 against 59 % (n 128; one run's
+  standard error is ~4.4 points, a difference's ~6). It keeps z19_f's stride and does no worse on nominal or the soft rug.
+  It loses on step errors (78 against 86 %), which needs a retest with another seed.
+- **z20_c (bigger shoves) is no better than z20_b:** robot-like 62 %, step errors 77 %. Both shove runs lose about 8 points on
+  step errors, so that loss looks real. Next (scripts/robot40d_queue.sh):
+  - retests of z19_f and z20_b at seed 1;
+  - z20_g: small shoves plus step errors on half the steps;
+  - z20_h: z20_b's recipe at seed 1.
+- **z20_e (bigger hip-roll step errors) gets 63 % robot-like and 79 % on step errors.** It trained on bigger step errors yet
+  still loses on the step-error test, as every z19_f fine-tune does (77-79 against 86 %). Either z19_f's 86 % was a lucky draw
+  or fine-tuning from it loses something. The seed-1 retest decides.
+- **The harder shove test (0.08-0.14 m/s):** z19_f stays up 88 %. Its falls are 10 left and 5 right, mostly with the other foot
+  up.
+
+### Harder shoves and seed-1 retests
+**Harder sideways shoves (0.08-0.14 m/s every 3-5 s, n 128; results/robot40/shove_*.txt):**
+
+| run | still up | falls (left / right / forward) |
+|---|---|---|
+| z9_a5m | 96 % | 2 / 2 / 1 |
+| z19_f | 88 % | 10 / 5 / 0 |
+| z20_a | 87 % | 10 / 5 / 2 |
+| z20_b | 91 % | 9 / 2 / 0 |
+| z20_c | 90 % | 7 / 6 / 0 |
+| z20_e | 89 % | 9 / 5 / 0 |
+
+- **z9_a5m resists sideways shoves best.** z19_f's forward-lean hold may have cost some sideways margin. On the robot z19_f's
+  falls are sideways, where z9_a5m's are forward.
+
+**Retests at seed 1 (n 128; results/robot40/walk1_*.txt):**
+
+| run | robot-like | step errors |
+|---|---|---|
+| z19_f | 63 % | 79 % |
+| z20_b | 62 % | 78 % |
+
+- **z20_b's gain was noise.** Pooled over both seeds (n 256), robot-like is 61 % for z19_f and 65 % for z20_b; step errors are
+  82.5 and 78 %.
+- **The z19_f fine-tunes don't move these sim tests measurably.**
+- **Next (scripts/robot40e_queue.sh):**
+  - z20_j: small shoves plus hip-roll step errors, anchor 1.0;
+  - precise tests at n 512, seed 2, to rank the candidates: robot-like, and a test of the robot's own failure (hip-roll
+    errors of 2.3° std on half the steps).
+- **z20_g (small shoves plus step errors on half the steps) is no better either.** Robot-like 57 %, step errors 82 %, harder
+  shoves 84 %. It takes a slightly longer stride (48 cm against 45).
+- **z20_h (z20_b's recipe trained again at seed 1) gets 59 % robot-like and 89 % under the harder shoves.** That confirms
+  z20_b's 68 % was a lucky draw.
+
+### Precise tests (n 512, seed 2; results/robot40/walkp_*.txt)
+One run's standard error is ~2.2 points, a difference's ~3.1. "Weight-shift errors" adds hip-roll errors of 2.3° std on half
+the steps, to copy the robot's own failure.
+
+| run | robot-like | weight-shift errors | harder shoves (n 128) |
+|---|---|---|---|
+| z9_a5m | 59 | **76** | **96** |
+| z19_f | 60 | 72 | 88 |
+| z20_b (small shoves) | **65** | 73 | 91 |
+| z20_c (bigger shoves) | 62 | **76** | 90 |
+| z20_e (hip-roll errors) | 63 | 71 | 89 |
+| z20_g (shoves + step errors on 50 % of steps) | 62 | 71 | 84 |
+| z20_h (z20_b's recipe, seed 1) | 63 | 74 | 89 |
+| z20_j (shoves + hip-roll errors, anchor 1.0) | 63 | 71 | 88 |
+| z19_d (round 39: z9_a5m + RB + forward-lean hold, plain anchor) | 64 | 74 | 93 |
+| z19_k (round 39: forward-lean hold only) | 56 | 76 | 94 |
+| z20_k (from z9_a5m, half-way forward-lean hold + shoves) | 57 | 74 | 88 |
+| z20_l (z20_c's recipe, seed 1) | 59 | 70 | 87 |
+
+- **Every z19_f fine-tune gains 2-5 points in the robot-like test.** The shove runs gain most: z20_b and z20_h together (from
+  two seeds) average 64 % against 60. Pooled over all seeds (n 768), z20_b leads z19_f 65 to 60, about 2 standard errors.
+- **Nothing beats z9_a5m on sideways disturbances.** The forward-lean hold that z19_f added seems to cost sideways margin.
+- **z19_d and z19_k (round 39's other forward-lean-hold runs) keep more sideways margin than z19_f:** 93-94 % under the harder
+  shoves. z19_d is also as good as the best z20 runs in the robot-like test (64 %).
+- **Last runs (scripts/robot40g_queue.sh):**
+  - z20_k: from z9_a5m, with RB, small shoves and a half-way forward-lean hold (0.75);
+  - z20_l: z20_c's recipe at seed 1.
+
+## Conclusions (round 40 GPU work finished 17:45)
+- **No recipe moved the sim tests by more than a few points.** The robot-like test (n 512) spans 56-65 % across every z19_f
+  fine-tune and every z9-line policy. Seed-to-seed scatter is about as large as the differences between recipes:
+  - z20_b 65 against z20_h 63 (the same recipe);
+  - z20_c 62 against z20_l 59 (the same recipe);
+  - z20_c's 76 % on weight-shift errors didn't hold at the other seed (70 %).
+- **What helped a little:** small sideways shoves (z20_b / z20_h) give about 3-5 points in the robot-like test over z19_f. That
+  is about 2 standard errors pooled.
+- **What didn't help:**
+  - relaxing the reference on a lean (z20_a, worse);
+  - bigger shoves (z20_c / z20_l);
+  - more frequent step errors (z20_g);
+  - bigger hip-roll errors (z20_e);
+  - a weaker anchor (z20_j);
+  - starting again from z9_a5m with a half-way forward-lean hold (z20_k).
+- **Sideways margin:** z9_a5m resists hard sideways shoves best (96 %), then z19_d / z19_k (93-94), then z19_f and the z20 runs
+  (84-91). The forward-lean hold costs some sideways margin, and z19_f's recipe more than z19_d's.
+- **The sim no longer ranks these policies the way the robot does.** It doesn't separate z19_f from z9_a5m at all, while the
+  robot does. The next real information has to come from robot trials.
+
+**For the robot, against z19_f (gate off, vx 0.02, same spot, ~5 walks each, steps to a fall):**
+1. **z20_b:** z19_f plus small sideways shoves; best robot-like score, z19_f's stride.
+2. **z19_d:** more sideways margin than z19_f (93 against 88 % under hard shoves) and 64 % robot-like.
+
+If neither does better than z19_f on the robot, the sim isn't capturing what tips the robot sideways. The next step would then
+be measuring it on the robot rather than more training: the ankle-roll give under load, and the feet's contact with the rug.

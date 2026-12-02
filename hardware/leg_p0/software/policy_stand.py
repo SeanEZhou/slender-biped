@@ -1121,6 +1121,8 @@ def cmd_run(a):
     if missing:
         sys.exit(f"no answer from {missing}: connect both legs (and power)")
     imu = open_imu(imu_port(a), R)
+    if bus.cfg.get("zero_deg"):                 # 2026-12-01: zeros set on the phone's ZERO page (servo_zero.yaml)
+        print("software zeros: " + ", ".join(f"{n} {v:+.1f}" for n, v in bus.cfg["zero_deg"].items()) + " deg")
     lo, hi = sv.limits_rad()
     roll_idx = [sv.names.index("L_hip_roll"), sv.names.index("R_hip_roll")]
     knee_idx = [sv.names.index("L_knee"), sv.names.index("R_knee")]
@@ -1428,6 +1430,7 @@ def cmd_run(a):
         guard = 0                                       # gate guard: 0 = none, 1 = roll diverging, 2 = a foot is up
         yaw = 0.0                                       # heading change since engage (gyro yaw rate, integrated)
         stop_reason, overruns, k, stale = "user", 0, 0, 0
+        q_fall = None                                   # tipped past the cut-out: where every joint holds (rad)
         bad_reads, read_fails, q_last, qd_last = 0, 0, None, None
         loop_ms = []
         t_next = time.perf_counter()
@@ -1475,6 +1478,16 @@ def cmd_run(a):
                 tilt = tilt_deg(g)[0]
                 if tilt > a.max_tilt:
                     stop_reason = f"tilt {tilt:.0f} deg > {a.max_tilt:.0f}"
+                    # 2026-12-01: past the cut-out, every joint holds where it is NOW (clamped inside its limits, so no
+                    # goal sits on a stop and stalls the servo), in this same tick. Before, the last goal stayed in the
+                    # servos until the stance hold below (after the video's 1.5 s tail): a swing commanded as the robot
+                    # tipped (hip pitch 58-63 deg, the joint still at 34-54) ran on at full speed and kicked the leg up.
+                    if a.enable:
+                        q_fall = np.clip(q, lo, hi)
+                        try:
+                            sv.write(q_fall)
+                        except IOError:
+                            pass                        # retried in the fault handling below
                     break
                 t_run = t0 - t_start
                 if t_run < ready:                       # blend into the ready pose, nothing else
@@ -1821,11 +1834,31 @@ def cmd_run(a):
         except IOError as e:
             stop_reason = f"bus error: {e}"
         finally:
+            fall_held = False
+            if a.enable and q_fall is not None and not a.limp_on_fault:
+                # tipped over: keep holding where the joints stopped (torque on), not the stance: driving the legs to
+                # the stance on the floor would push them against it. STAND UP (a new run) ramps to the stance. Sent
+                # again here at once (before the video's tail) in case the write in the loop was lost.
+                for attempt in range(5):
+                    try:
+                        sv.write(q_fall)
+                        fall_held = True
+                        break
+                    except IOError as e:
+                        err = e
+                        time.sleep(0.05)
+                else:
+                    print(f"\ncould not command the hold after 5 tries ({err}): torque off")
+                    sv.torque(False)
             f.close()
             print()
             if rec:                                     # 1.5 s more, so the end of a fall is on the video
                 rec.report(rec.stop(t_start, tail=1.5))
-            if a.enable:
+            if a.enable and q_fall is not None and not a.limp_on_fault:
+                if fall_held:
+                    print(f"FAULT ({stop_reason}): tipped over, every joint HOLDS where it stopped (torque ON, clamped to "
+                          f"its limits). Pick the robot up, then STAND UP for the stance.")
+            elif a.enable:
                 if stop_reason in ("user", "Ctrl-C") or not a.limp_on_fault:
                     # 2026-11-11: faults (tilt, IMU silence, bus errors) also hold the stance pose with torque on, so
                     # the robot doesn't collapse; --limp-on-fault restores the old torque-off safety stop

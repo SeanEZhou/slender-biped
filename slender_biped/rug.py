@@ -17,8 +17,9 @@ import numpy as np
 RUG_DOFS = ("z", "p", "r")          # slide z, hinge about y (pitch), hinge about x (roll)
 
 
-def build(xml: str, z_range=0.015, ang_range=0.35, damp_z=40.0, damp_ang=0.2, arm_z=0.05, arm_ang=3e-4):
-    """The model of `xml` with the rug joints; the keyframes keep their values (rug joints at 0)."""
+def build(xml: str, z_range=0.015, ang_range=0.35, damp_z=40.0, damp_ang=0.2, arm_z=0.05, arm_ang=3e-4, edit=None):
+    """The model of `xml` with the rug joints; the keyframes keep their values (rug joints at 0). edit(spec): further
+    changes before compiling (round 41: terrain.add_bumps)."""
     spec = mujoco.MjSpec.from_file(str(xml))
     m0 = spec.compile()
     keys = [(k.name, np.array(k.qpos), np.array(k.qvel) if len(k.qvel) else None) for k in spec.keys]
@@ -62,6 +63,8 @@ def build(xml: str, z_range=0.015, ang_range=0.35, damp_z=40.0, damp_ang=0.2, ar
             for a, v in attrs.items():
                 setattr(ng, a, v)
             k += 1
+    if edit is not None:
+        edit(spec)
     m1 = spec.compile()
     # keyframes: the old joints' values at their new addresses, the rug joints at 0
     for name, qp, qv in keys:
