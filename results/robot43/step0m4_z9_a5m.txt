@@ -1,0 +1,75 @@
+== hard flat
+gait z9_a5m (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] model="hw_ank3_b150_m4_10dof"
+  up  98%  walked  43.9 cm (median of up)  touchdowns 896  |  landing speed p50  281 p90  317 mm/s  jolt after td p50  26.7 p90  36.3  mid-swing   9.9 (deg/s per tick)  clearance p10 19.4 p50 24.8 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 75 % of the time: 0.86 s per step (stretches p50 0.90 s); a step every 1.15 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 16.8 p50 19.7 deg; peak in the swing p50 29.8 (lift-off / peak 66%)
+  falls 1: tilt past 10 deg at t p50 0.0 s
+    left     1: gait phase u 0.50 | feet: both down 1
+    shake (up): strongest above 2.5 Hz at 4.6 Hz, 24.1x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 2.6 Hz, 8.4x the 2.5-12 Hz mean; step rate 0.83 Hz
+== robot's rug (2.5), sideways = forward
+gait z9_a5m (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] model="hw_ank3_b150_m4_10dof" rug=true rug_hard_prob=0.0 rug_k_rot=[2.5,2.5] rug_span_rot=[0.08,0.08] rug_k_z=[2000.0,2000.0] rug_span_z=[0.006,0.006] rug_recover_tau=0.03
+  up  96%  walked  48.1 cm (median of up)  touchdowns 874  |  landing speed p50  264 p90  302 mm/s  jolt after td p50  17.6 p90  24.2  mid-swing   9.0 (deg/s per tick)  clearance p10 10.7 p50 18.3 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 79 % of the time: 0.92 s per step (stretches p50 0.96 s); a step every 1.16 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 20.4 p50 23.2 deg; peak in the swing p50 30.6 (lift-off / peak 76%)
+  falls 2: tilt past 10 deg at t p50 0.9 s
+    left     1: gait phase u 0.50 | feet: both down 1
+    forward  1: gait phase u 0.23 | feet: L up 1
+    shake (up): strongest above 2.5 Hz at 4.6 Hz, 21.9x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 2.6 Hz, 4.6x the 2.5-12 Hz mean; step rate 0.83 Hz
+== robot's rug, sideways 1/2, travel x1
+gait z9_a5m (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] model="hw_ank3_b150_m4_10dof" rug=true rug_hard_prob=0.0 rug_k_rot=[2.5,2.5] rug_span_rot=[0.08,0.08] rug_k_z=[2000.0,2000.0] rug_span_z=[0.006,0.006] rug_recover_tau=0.03 rug_roll_k=[0.5,0.5] rug_roll_span=[1.0,1.0]
+  up  85%  walked  47.4 cm (median of up)  touchdowns 803  |  landing speed p50  266 p90  302 mm/s  jolt after td p50  16.4 p90  24.1  mid-swing   8.6 (deg/s per tick)  clearance p10 12.8 p50 20.9 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 77 % of the time: 0.90 s per step (stretches p50 0.94 s); a step every 1.16 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 20.4 p50 23.0 deg; peak in the swing p50 30.2 (lift-off / peak 76%)
+  falls 7: tilt past 10 deg at t p50 1.9 s
+    left     3: gait phase u 0.50 0.50 0.52 | feet: R up 1, both down 2
+    right    2: gait phase u 0.10 0.73 | feet: R up 1, both down 1
+    forward  2: gait phase u 0.50 0.79 | feet: both down 2
+    roll p2p per cycle, the 4 cycles before the tilt (median): 10.2 8.0 11.3 14.9 deg
+    shake (up): strongest above 2.5 Hz at 4.6 Hz, 20.1x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 3.9 Hz, 3.5x the 2.5-12 Hz mean; step rate 0.83 Hz
+== robot's rug, sideways 1/6, travel x1.75
+gait z9_a5m (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] model="hw_ank3_b150_m4_10dof" rug=true rug_hard_prob=0.0 rug_k_rot=[2.5,2.5] rug_span_rot=[0.08,0.08] rug_k_z=[2000.0,2000.0] rug_span_z=[0.006,0.006] rug_recover_tau=0.03 rug_roll_k=[0.1667,0.1667] rug_roll_span=[1.75,1.75]
+  up  40%  walked  47.5 cm (median of up)  touchdowns 417  |  landing speed p50  267 p90  297 mm/s  jolt after td p50  13.0 p90  21.5  mid-swing   8.3 (deg/s per tick)  clearance p10 16.8 p50 25.7 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 73 % of the time: 0.87 s per step (stretches p50 0.90 s); a step every 1.19 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 20.1 p50 22.3 deg; peak in the swing p50 29.5 (lift-off / peak 76%)
+  falls 29: tilt past 10 deg at t p50 1.9 s
+    left     6: gait phase u 0.50 0.50 0.52 0.53 0.56 0.77 | feet: R up 4, both down 2
+    right   19: gait phase u 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.07 0.50 0.50 0.89 0.92 0.94 0.98 0.98 0.98 0.99 0.99 | feet: L up 11, both down 8
+    forward  3: gait phase u 0.04 0.24 0.57 | feet: L up 2, R up 1
+    back     1: gait phase u 0.86 | feet: L up 1
+    roll p2p per cycle, the 4 cycles before the tilt (median): 8.4 8.0 7.9 14.1 deg
+    shake (up): strongest above 2.5 Hz at 2.9 Hz, 22.2x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 2.6 Hz, 4.7x the 2.5-12 Hz mean; step rate 0.83 Hz
+== robot's rug, sideways 1/12, travel x2.5
+gait z9_a5m (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] model="hw_ank3_b150_m4_10dof" rug=true rug_hard_prob=0.0 rug_k_rot=[2.5,2.5] rug_span_rot=[0.08,0.08] rug_k_z=[2000.0,2000.0] rug_span_z=[0.006,0.006] rug_recover_tau=0.03 rug_roll_k=[0.0833,0.0833] rug_roll_span=[2.5,2.5]
+  up  23%  walked  47.7 cm (median of up)  touchdowns 302  |  landing speed p50  262 p90  296 mm/s  jolt after td p50  12.6 p90  19.8  mid-swing   8.4 (deg/s per tick)  clearance p10 17.4 p50 26.5 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 72 % of the time: 0.85 s per step (stretches p50 0.88 s); a step every 1.18 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 19.6 p50 21.9 deg; peak in the swing p50 29.5 (lift-off / peak 74%)
+  falls 37: tilt past 10 deg at t p50 2.0 s
+    left    12: gait phase u 0.00 0.40 0.42 0.49 0.50 0.50 0.50 0.51 0.52 0.53 0.54 0.67 | feet: R up 9, both down 3
+    right   22: gait phase u 0.00 0.00 0.00 0.00 0.00 0.03 0.05 0.06 0.28 0.38 0.44 0.50 0.50 0.50 0.64 0.72 0.84 0.85 0.88 0.89 0.90 0.94 | feet: L up 10, R up 1, both down 11
+    forward  3: gait phase u 0.23 0.31 0.33 | feet: L up 1, both down 2
+    roll p2p per cycle, the 4 cycles before the tilt (median): 10.1 12.1 9.0 12.4 deg
+    shake (up): strongest above 2.5 Hz at 2.9 Hz, 24.6x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 2.6 Hz, 4.9x the 2.5-12 Hz mean; step rate 0.83 Hz
+== softer rug (1.5), sideways 1/12, travel x2.5
+gait z9_a5m (params_0020M.pkl) sim robot vx 0.02 n 48 24s | c_K2ip settle_gate_u=[] model="hw_ank3_b150_m4_10dof" rug=true rug_hard_prob=0.0 rug_k_rot=[1.5,1.5] rug_span_rot=[0.10,0.10] rug_k_z=[1500.0,1500.0] rug_span_z=[0.007,0.007] rug_recover_tau=0.03 rug_roll_k=[0.0833,0.0833] rug_roll_span=[2.5,2.5]
+  up   6%  walked  43.4 cm (median of up)  touchdowns 118  |  landing speed p50  246 p90  294 mm/s  jolt after td p50  13.2 p90  20.8  mid-swing   7.4 (deg/s per tick)  clearance p10  5.2 p50 25.6 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 71 % of the time: 0.88 s per step (stretches p50 0.90 s); a step every 1.24 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 19.0 p50 22.3 deg; peak in the swing p50 29.2 (lift-off / peak 77%)
+  falls 45: tilt past 10 deg at t p50 2.0 s
+    left    14: gait phase u 0.00 0.00 0.23 0.37 0.38 0.39 0.39 0.40 0.45 0.48 0.49 0.50 0.55 0.69 | feet: L up 1, R up 8, both down 5
+    right   28: gait phase u 0.00 0.00 0.00 0.00 0.00 0.04 0.05 0.25 0.29 0.30 0.31 0.32 0.32 0.33 0.50 0.50 0.50 0.80 0.82 0.85 0.85 0.86 0.86 0.87 0.88 0.89 0.90 0.95 | feet: L up 15, R up 1, both down 12
+    forward  2: gait phase u 0.28 0.60 | feet: L up 1, R up 1
+    back     1: gait phase u 0.50 | feet: both down 1
+    roll p2p per cycle, the 4 cycles before the tilt (median): 9.3 13.2 12.2 10.7 deg
+    shake (up): strongest above 2.5 Hz at 2.9 Hz, 20.8x the 2.5-12 Hz mean; step rate 0.83 Hz
+    shake (fell): strongest above 2.5 Hz at 2.6 Hz, 4.3x the 2.5-12 Hz mean; step rate 0.83 Hz

@@ -1,0 +1,16 @@
+== z9_a5m sideways 1/6, travel x1.75
+  up  41%  walked  48.1 cm (median of up)  touchdowns 1170  |  landing speed p50  262 p90  294 mm/s  jolt after td p50  12.9 p90  20.2  mid-swing   8.3 (deg/s per tick)  clearance p10 15.2 p50 25.3 mm
+== z9_a5m sideways 1/12, travel x2.5
+  up  20%  walked  48.2 cm (median of up)  touchdowns 718  |  landing speed p50  259 p90  292 mm/s  jolt after td p50  12.7 p90  19.4  mid-swing   8.2 (deg/s per tick)  clearance p10 14.6 p50 25.0 mm
+== z23_r0 sideways 1/6, travel x1.75
+  up  55%  walked  42.5 cm (median of up)  touchdowns 1539  |  landing speed p50  261 p90  294 mm/s  jolt after td p50  14.0 p90  21.7  mid-swing   7.8 (deg/s per tick)  clearance p10 12.1 p50 22.4 mm
+== z23_r0 sideways 1/12, travel x2.5
+  up  31%  walked  45.1 cm (median of up)  touchdowns 966  |  landing speed p50  262 p90  291 mm/s  jolt after td p50  13.2 p90  20.7  mid-swing   7.8 (deg/s per tick)  clearance p10 12.5 p50 23.0 mm
+== z23_r0s1 sideways 1/6, travel x1.75
+  up  43%  walked  51.1 cm (median of up)  touchdowns 1234  |  landing speed p50  263 p90  298 mm/s  jolt after td p50  12.8 p90  19.7  mid-swing   8.1 (deg/s per tick)  clearance p10 15.3 p50 25.5 mm
+== z23_r0s1 sideways 1/12, travel x2.5
+  up  23%  walked  51.4 cm (median of up)  touchdowns 781  |  landing speed p50  263 p90  295 mm/s  jolt after td p50  12.8 p90  19.4  mid-swing   8.2 (deg/s per tick)  clearance p10 15.4 p50 25.3 mm
+== z23_r1 sideways 1/6, travel x1.75
+  up  45%  walked  51.7 cm (median of up)  touchdowns 1293  |  landing speed p50  260 p90  294 mm/s  jolt after td p50  12.9 p90  20.1  mid-swing   8.2 (deg/s per tick)  clearance p10 15.0 p50 24.6 mm
+== z23_r1 sideways 1/12, travel x2.5
+  up  24%  walked  52.5 cm (median of up)  touchdowns 836  |  landing speed p50  257 p90  290 mm/s  jolt after td p50  12.4 p90  19.5  mid-swing   8.2 (deg/s per tick)  clearance p10 13.8 p50 24.5 mm

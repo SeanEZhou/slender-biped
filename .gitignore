@@ -340,3 +340,10 @@ hardware/leg_p0/software/keyframes/
 # round 41: the terrain policies tested on the robot (z21_tc, z21_te)
 !runs/z21_tc/params_0030M.pkl
 !runs/z21_te/params_0030M.pkl
+# rounds 42-43: the fine-tunes on the Pi for robot tests (z22_*: round 42; z23_*: round 43, 12-03)
+!runs/z22_a/params_0030M.pkl
+!runs/z22_d/params_0015M.pkl
+!runs/z22_h/params_0025M.pkl
+!runs/z23_r0/params_0040M.pkl
+!runs/z23_r0s1/params_0040M.pkl
+!runs/z23_r1/params_0040M.pkl

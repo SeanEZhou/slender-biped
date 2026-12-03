@@ -1089,6 +1089,7 @@ def cmd_run(a):
            if a.run.removesuffix("_full") in DET_NAMES else Policy(a.run, a.params))
     env = pol.env
     dt, hz, scale = env["ctrl_dt"], env["gait_hz"], env["action_scale"]
+    hz = hz * a.gait_scale                               # 2026-12-03: a faster / slower clock than trained (test)
     meta = json.loads((ROOT / "models" / f"{env['model']}.json").read_text())
     q_nom = np.array(meta["nominal_q"], float)
     legs8 = [f"{s}_{j}" for s in "LR" for j in ("hip_yaw", "hip_roll", "hip_pitch", "knee")]
@@ -1332,7 +1333,8 @@ def cmd_run(a):
         if rec_walk:
             print(f"  walking: capture-point steps beyond {rec_th_walk * 100:.1f} cm stop the gait; after the step the "
                   "clock restarts and the forward command ramps up again")
-    log_path = Path(a.log or f"stand_{a.run}_{time.strftime('%Y%m%d_%H%M%S')}.csv")
+    gtag = "" if a.gait_scale == 1.0 else f"_g{a.gait_scale:g}"
+    log_path = Path(a.log or f"stand_{a.run}{gtag}_{time.strftime('%Y%m%d_%H%M%S')}.csv")
 
     with Keys() as keys:
         if a.enable:
@@ -2035,6 +2037,9 @@ def main():
                          "it is level, --roll-trim 2 (or re-run imu-calib)")
     sp.add_argument("--accel", type=int, default=254, help=ACCEL_HELP)
     sp.add_argument("--log", help="CSV path (default stand_<run>_<time>.csv)")
+    sp.add_argument("--gait-scale", type=float, default=1.0,
+                    help="2026-12-03: run the gait clock this many times faster than trained (1.2 = 20%% faster steps); "
+                         "off-distribution for the policy, a test only. Tagged in the log name (_g1.2)")
     sp.add_argument("--vx", type=float, default=0.0,
                     help="forward speed command, m/s, for walking / skiing policies (e.g. 0.08); 0 = stand")
     sp.add_argument("--start-still", action="store_true", help="walk-state runs: engage standing still; g walks at "

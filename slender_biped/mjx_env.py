@@ -191,6 +191,35 @@ class EnvConfig:
     rug_h: float = 0.0
     rug_tilt: float = 0.0
     rug_uneven_prob: float = 1.0
+    # 2026-12-02 round 42: softer rugs with the level, and patchy floors. The robot fell on a mat softer than any rug in
+    # z21's training. A rug is, with prob rug_soft_prob, drawn from the soft band: both stiffnesses at the softest of
+    # rug_k_* times rug_soft_k ** d, d uniform in 0..level / (terr_levels - 1) (at level 0 the band is the softest rug
+    # itself; at the top it reaches rug_soft_k times it). Its travel grows by up to rug_soft_span (x d). With either set,
+    # the floor is redrawn at each episode's start (brax keeps info across episodes, so it was one floor per env for
+    # the whole run) and, with prob rug_patch_prob x level, under a foot as it lifts off: patches, one foot on each.
+    # rug_edge_s > 0 (tests): from that time on, each landing is on rug_edge = (k_rot, k_z, span_rot, span_z).
+    rug_soft_k: float = 1.0
+    rug_soft_prob: float = 0.0
+    rug_soft_span: float = 0.0
+    rug_recover_tau: float = 0.0       # round 42 (17:00): a lifted foot's rug (low > rug_recover_h) returns to its rest
+    rug_recover_h: float = 0.003       # with this time constant (s); 0 = off (it hung on the sole, overdamped)
+    rug_soft_min: float = 0.0          # round 42 (14:50): the soft band reaches at least this depth at any level
+    rug_patch_prob: float = 0.0
+    rug_edge_s: float = 0.0
+    rug_edge: tuple = (8.0, 4000.0, 0.05, 0.003)
+    # 2026-12-03 round 43: the rug's sideways (roll) give apart from its forward (pitch) give. One k_rot / span_rot served
+    # both, fitted from the forward tip (round 36); the 150 x 50 mm pads are 3x narrower across, so on a uniform pile the
+    # roll stiffness is ~(50/150)^2 = 1/9 of pitch and an edge bottoms out at ~3x the tilt. Per episode: the roll joint's
+    # stiffness is k_rot x a factor log-uniform in rug_roll_k, its travel span_rot x a factor uniform in rug_roll_span.
+    # (1, 1) = the old rug.
+    # rug_roll_lvl: the factors follow the difficulty level instead (terr_levels): d uniform in 0..level / 9, the stiffness
+    # factor rug_roll_k[1] x (rug_roll_k[0] / rug_roll_k[1]) ** d (level 0: the milder end), the travel factor
+    # rug_roll_span[0] + d x (rug_roll_span[1] - rug_roll_span[0]).
+    # rug_redraw: a new floor (and roll factors) at each episode's start, as round 42's soft band / patches do.
+    rug_roll_k: tuple = (1.0, 1.0)
+    rug_roll_span: tuple = (1.0, 1.0)
+    rug_roll_lvl: bool = False
+    rug_redraw: bool = False
     # 2026-12-02 round 41: terrain variety (slender_biped/terrain.py). Per foot a pebble (3 x 3 cm box) and a ridge (a
     # 2 cm-radius capsule lying flat: a cable, a rug's fold), world-fixed, moved at each lift-off of that foot to near
     # where it lands next (bump_ahead m along the heading from the lift-off spot, +-bump_side sideways, any yaw): with
@@ -207,6 +236,11 @@ class EnvConfig:
     terr_up_s: float = 12.0
     terr_flat: float = 0.25
     terr_start: int = 3
+    # round 42 (14:50): with the round-41 rule the levels never climbed (z22_a's own training env, its policy: levels
+    # mean 0.4, none above 4; envs fall every few s, and each fall cost a level). terr_up_every: up again after each
+    # further terr_up_s s without a fall (not only once per episode); terr_down_p: a fall costs a level with this prob.
+    terr_up_every: bool = False
+    terr_down_p: float = 1.0
     dr_floor_damp: tuple = (1.0, 1.0)
     # 2026-11-13 round 8: extra forward shift (m) of the pelvis centre of mass, uniform per walk, on top of the +-5 mm
     # (the robot's round-7 policies walk as the simulator does with the mass 1-2 cm further forward)
@@ -762,15 +796,51 @@ class SlenderBipedEnv(Env):
         lim = jp.array([c.rug_h, c.rug_tilt, c.rug_tilt])
         return jax.random.uniform(key, (2, 3), minval=-1.0, maxval=1.0) * lim * uneven
 
-    def _rug_sys(self, info):
+    def _floor_draw(self, key, terr_s):
+        """One floor for both feet: hard (2,), k (2, 2) = (k_rot, k_z), span (2, 2) = (z, rot). A hard floor (prob
+        rug_hard_prob) or a rug: log-uniform in rug_k_*, or (prob rug_soft_prob) from the soft band (round 42)."""
+        c = self.cfg
+        kr = jax.random.split(key, 6)
+        lo = jp.array([c.rug_k_rot[0], c.rug_k_z[0]])
+        hi = jp.array([c.rug_k_rot[1], c.rug_k_z[1]])
+        k = jp.exp(jax.random.uniform(kr[1], (2,), minval=jp.log(lo), maxval=jp.log(hi)))
+        span = jp.stack([jax.random.uniform(kr[2], minval=c.rug_span_z[0], maxval=c.rug_span_z[1]),
+                         jax.random.uniform(kr[3], minval=c.rug_span_rot[0], maxval=c.rug_span_rot[1])])
+        if c.rug_soft_prob > 0:
+            d = jax.random.uniform(kr[4]) * jp.maximum(terr_s, c.rug_soft_min)   # how deep into the soft band (0 = the softest normal rug)
+            soft = jax.random.uniform(kr[5]) < c.rug_soft_prob
+            k = jp.where(soft, lo * c.rug_soft_k ** d, k)
+            span = span * (1.0 + c.rug_soft_span * jp.where(soft, d, 0.0))
+        hard = jax.random.uniform(kr[0]) < c.rug_hard_prob
+        return jp.broadcast_to(hard, (2,)), jp.broadcast_to(k, (2, 2)), jp.broadcast_to(span, (2, 2))
+
+    def _roll_draw(self, key, terr_s=1.0):
+        """Round 43: (roll stiffness factor, roll travel factor): log-uniform in rug_roll_k and uniform in rug_roll_span,
+        or with rug_roll_lvl by the difficulty level terr_s (0..1)."""
+        c = self.cfg
+        k1, k2 = jax.random.split(key)
+        if c.rug_roll_lvl:
+            d = jax.random.uniform(k1) * terr_s
+            return jp.stack([c.rug_roll_k[1] * (c.rug_roll_k[0] / c.rug_roll_k[1]) ** d,
+                             c.rug_roll_span[0] + d * (c.rug_roll_span[1] - c.rug_roll_span[0])])
+        lo, hi = np.log(c.rug_roll_k[0]), np.log(c.rug_roll_k[1])
+        return jp.stack([jp.exp(jax.random.uniform(k1, minval=lo, maxval=hi)),
+                         jax.random.uniform(k2, minval=c.rug_roll_span[0], maxval=c.rug_roll_span[1])])
+
+    def _rug_sys(self, info, q_now=None):
         """This step's model: the rug joints' stiffness, rest and range."""
         c = self.cfg; sy = self.sys
-        k = jp.stack([info["rug_k"][1], info["rug_k"][0], info["rug_k"][0]])
-        stiff = sy.jnt_stiffness.at[self._rug_jnt].set(jp.broadcast_to(k, (2, 3)))
+        rk, rs = info["rug_k"], info["rug_span"]            # per foot: (k_rot, k_z), (span_z, span_rot)
+        rf = info.get("rug_rollf", jp.ones(2))             # round 43: (roll k factor, roll span factor)
+        k = jp.stack([rk[:, 1], rk[:, 0], rk[:, 0] * rf[0]], -1)
+        stiff = sy.jnt_stiffness.at[self._rug_jnt].set(k)
         spring = sy.qpos_spring.at[self._rug_q].set(info["rug_rest"])
         lock = jp.array([c.rug_lock[0], c.rug_lock[1], c.rug_lock[1]])
-        span = jp.where(info["rug_hard"], lock, jp.stack([info["rug_span"][0], info["rug_span"][1], info["rug_span"][1]]))
-        rng_ = jp.clip(jp.stack([info["rug_rest"] - span, info["rug_rest"] + span], -1), self._rug_range0[..., :1], self._rug_range0[..., 1:])
+        span = jp.where(info["rug_hard"][:, None], lock, jp.stack([rs[:, 0], rs[:, 1], rs[:, 1] * rf[1]], -1))
+        lo_, hi_ = info["rug_rest"] - span, info["rug_rest"] + span
+        if q_now is not None:     # round 42: a new floor never snaps the sole (its range widens to where it is now)
+            lo_, hi_ = jp.minimum(lo_, q_now), jp.maximum(hi_, q_now)
+        rng_ = jp.clip(jp.stack([lo_, hi_], -1), self._rug_range0[..., :1], self._rug_range0[..., 1:])
         jr = sy.jnt_range.at[self._rug_jnt].set(rng_)
         return sy.replace(jnt_stiffness=stiff, qpos_spring=spring, jnt_range=jr)
 
@@ -916,13 +986,12 @@ class SlenderBipedEnv(Env):
             info["terr_t"] = jp.array(0.0)
         if self._rug is not None:              # round 37: this episode's floor
             kr = jax.random.split(jax.random.fold_in(k7, 37), 7)
-            info["rug_span"] = jp.stack([jax.random.uniform(kr[5], minval=c.rug_span_z[0], maxval=c.rug_span_z[1]),
-                                         jax.random.uniform(kr[6], minval=c.rug_span_rot[0], maxval=c.rug_span_rot[1])])
-            lu = lambda kk, lohi: jp.exp(jax.random.uniform(kk, minval=np.log(lohi[0]), maxval=np.log(lohi[1])))  # noqa: E731
-            info["rug_hard"] = jax.random.uniform(kr[0]) < c.rug_hard_prob
-            info["rug_k"] = jp.stack([lu(kr[1], c.rug_k_rot), lu(kr[2], c.rug_k_z)])
+            ts0 = (info["terr_lvl"] / max(c.terr_levels - 1, 1)) if c.terr_levels else 1.0
+            info["rug_hard"], info["rug_k"], info["rug_span"] = self._floor_draw(kr[0], ts0)
+            info["rug_t"] = jp.array(0.0)
             info["rug_uneven"] = (jax.random.uniform(kr[3]) < c.rug_uneven_prob).astype(float)
             info["rug_rest"] = jp.zeros((2, 3))       # starts on a flat spot; redrawn at each lift-off
+            info["rug_rollf"] = self._roll_draw(kr[4], ts0)
         if self._bank is not None:
             sw_ = lambda x: jp.where(info["mirror"], self._swap(x), x)   # noqa: E731  (actions: the policy's frame)
             tgt = B["tgt"]
@@ -1203,7 +1272,21 @@ class SlenderBipedEnv(Env):
                 dist = jp.maximum((data0.qpos[0:2] - i_["drag_x0"]) @ i_["drag_dir"], 0.0)
                 f_ext = f_ext.at[0:2].add(-i_["drag_dir"] * jp.minimum(i_["drag_k"] * dist, c.drag_back_max))
             data0 = data0.replace(xfrc_applied=jp.zeros_like(data0.xfrc_applied).at[1, :3].set(f_ext))
-        sys_s = self._rug_sys(state.info) if self._rug is not None else self.sys
+        if self._rug is not None and c.rug_recover_tau > 0:
+            # round 42 (17:00): a lifted foot's rug springs back toward its rest at once, as the real mat does under a
+            # lifted foot; the sole carried its compressed tilt through the swing (k_rot 0.6, damping 0.2: 0.33 s)
+            low0, _ = self._tip_low(data0)
+            up_ = low0 > c.rug_recover_h
+            f_ = jp.exp(-c.ctrl_dt / c.rug_recover_tau)
+            rq, rd = self._rug_q, jp.array(self._rug["dadr"])
+            q_r = data0.qpos[rq]
+            q_new = jp.where(up_[:, None], state.info["rug_rest"] + (q_r - state.info["rug_rest"]) * f_, q_r)
+            v_new = jp.where(up_[:, None], data0.qvel[rd] * f_, data0.qvel[rd])
+            data0 = data0.replace(qpos=data0.qpos.at[rq].set(q_new), qvel=data0.qvel.at[rd].set(v_new))
+        q_air = None
+        if self._rug is not None and c.rug_recover_tau > 0:     # lifted feet only (on the floor it would ratchet)
+            q_air = jp.where((low0 > 0.0015)[:, None], data0.qpos[self._rug_q], state.info["rug_rest"])
+        sys_s = self._rug_sys(state.info, q_air) if self._rug is not None else self.sys
         (data, q_tgt, v_tgt, acc, flex, flex_v, rs), _ = jax.lax.scan(
             sub, (data0, state.info["q_tgt"], state.info["v_tgt"], acc0, state.info["flex"], state.info["flex_v"],
                   state.info["ring"]), jp.arange(self.n_sub))
@@ -1276,6 +1359,27 @@ class SlenderBipedEnv(Env):
         if self._rug is not None:      # round 37: where each foot lands next is a little higher / lower / tilted
             new_rest = self._rug_draw(jax.random.fold_in(info["rng"], 37), info["rug_uneven"] * terr_s)
             info["rug_rest"] = jp.where(liftoff[:, None], new_rest, info["rug_rest"])
+            first_ = (state.info["steps"] == 0) if "steps" in state.info else jp.array(False)
+            info["rug_t"] = jp.where(first_, 0.0, info["rug_t"]) + c.ctrl_dt
+            fl = (info["rug_hard"], info["rug_k"], info["rug_span"])
+            if c.rug_soft_prob > 0 or c.rug_patch_prob > 0 or c.rug_redraw:   # round 42: a new floor each episode; patches
+                kf = jax.random.split(jax.random.fold_in(info["rng"], 42), 4)
+                ep = self._floor_draw(kf[0], terr_s)
+                pa, pb = self._floor_draw(kf[1], terr_s), self._floor_draw(kf[2], terr_s)
+                ft = jp.array([True, False])
+                pt = tuple(jp.where(ft.reshape((2,) + (1,) * (x.ndim - 1)), x, y) for x, y in zip(pa, pb))
+                patch = liftoff & (jax.random.uniform(kf[3], (2,)) < c.rug_patch_prob * terr_s)
+                fl = tuple(jp.where(first_, e, jp.where(patch.reshape((2,) + (1,) * (o.ndim - 1)), p, o))
+                           for e, p, o in zip(ep, pt, fl))
+            if c.rug_edge_s > 0:                              # round 42 tests: a firmer floor from rug_edge_s on
+                e_ = c.rug_edge
+                eg = liftoff & (info["rug_t"] >= c.rug_edge_s)
+                edge = (jp.zeros(2, bool), jp.broadcast_to(jp.array([e_[0], e_[1]]), (2, 2)),
+                        jp.broadcast_to(jp.array([e_[3], e_[2]]), (2, 2)))
+                fl = tuple(jp.where(eg.reshape((2,) + (1,) * (o.ndim - 1)), e, o) for e, o in zip(edge, fl))
+            info["rug_hard"], info["rug_k"], info["rug_span"] = fl
+            if tuple(c.rug_roll_k) != (1.0, 1.0) or tuple(c.rug_roll_span) != (1.0, 1.0):   # round 43: per episode
+                info["rug_rollf"] = jp.where(first_, self._roll_draw(jax.random.fold_in(info["rng"], 43), terr_s), info["rug_rollf"])
         if self._bump is not None:     # round 41: a pebble or ridge near where the lifting foot lands next
             kb_ = jax.random.split(jax.random.fold_in(info["rng"], 41), 6)
             q_ = data.qpos[3:7]
@@ -1527,8 +1631,14 @@ class SlenderBipedEnv(Env):
             first = (state.info["steps"] == 0) if "steps" in state.info else jp.array(False)
             t_prev = jp.where(first, 0.0, info["terr_t"])
             t_now = t_prev + c.ctrl_dt
-            up = (t_prev < c.terr_up_s) & (t_now >= c.terr_up_s)
-            lvl = info["terr_lvl"] + up.astype(jp.int32) - (done > 0).astype(jp.int32)
+            if c.terr_up_every:
+                up = jp.floor(t_now / c.terr_up_s) > jp.floor(t_prev / c.terr_up_s)
+            else:
+                up = (t_prev < c.terr_up_s) & (t_now >= c.terr_up_s)
+            down = done > 0
+            if c.terr_down_p < 1.0:
+                down = down & (jax.random.uniform(jax.random.fold_in(info["rng"], 43)) < c.terr_down_p)
+            lvl = info["terr_lvl"] + up.astype(jp.int32) - down.astype(jp.int32)
             info["terr_lvl"] = jp.where(info["terr_flat"], 0, jp.clip(lvl, 0, c.terr_levels - 1)).astype(jp.int32)
             info["terr_t"] = t_now
         reward = sum(rw.get(k, 0.0) * v for k, v in terms.items())   # (older runs' rw lack newer terms)

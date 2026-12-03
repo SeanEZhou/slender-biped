@@ -93,7 +93,7 @@ class Robot:
         threading.Thread(target=self._watchdog, daemon=True).start()
 
     # ---------------------------------------------------------------- runner process
-    def start(self, run, vx, act_lpf, gate=True, turn_run=""):
+    def start(self, run, vx, act_lpf, gate=True, turn_run="", gait_scale=1.0):
         with self.lock:
             if self.proc and self.proc.poll() is None:
                 return False, "a policy is already running"
@@ -105,7 +105,7 @@ class Robot:
             if pol is None:
                 return False, f"{run} has no walk state (stand/stop): use a round 27+ policy"
             cmd = [PY, "-u", RUNNER, "run", "--run", run, "--enable", "--start-still",
-                   "--vx", f"{vx:.3f}", "--act-lpf", f"{act_lpf:.2f}"] + ([] if gate else ["--no-gate"])
+                   "--vx", f"{vx:.3f}", "--act-lpf", f"{act_lpf:.2f}", "--gait-scale", f"{gait_scale:.2f}"] + ([] if gate else ["--no-gate"])
             tp = None
             if turn_run and turn_run != run:
                 tp = {p["name"]: p for p in policies()}.get(turn_run)
@@ -446,7 +446,8 @@ class Handler(BaseHTTPRequestHandler):
         if cmd == "start":
             vx = min(max(float(req.get("vx", 0.02)), 0.0), 0.04)
             lpf = min(max(float(req.get("act_lpf", 0.7)), 0.0), 0.95)
-            ok, msg = ROBOT.start(str(req.get("run", "")), vx, lpf, bool(req.get("gate", True)), str(req.get("turn_run", "") or ""))
+            gs = min(max(float(req.get("gait_scale", 1.0)), 0.8), 1.5)
+            ok, msg = ROBOT.start(str(req.get("run", "")), vx, lpf, bool(req.get("gate", True)), str(req.get("turn_run", "") or ""), gs)
         elif cmd == "engage":
             ok = ROBOT.engage()
         elif cmd == "stop":

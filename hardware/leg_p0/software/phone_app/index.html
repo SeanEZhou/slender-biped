@@ -180,6 +180,8 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
       <div><label>WALK SPEED m/s</label><input id="vx" type="number" step="0.005" min="0" max="0.04"></div>
       <div><label>ACTION FILTER</label><input id="lpf" type="number" step="0.05" min="0" max="0.95"></div>
     </div>
+    <label>GAIT SPEED (x TRAINED; 1 = AS TRAINED)</label>
+    <input id="gscale" type="number" step="0.05" min="0.8" max="1.5">
     <label>TOKEN (OPTIONAL)</label>
     <input id="token" autocomplete="off" spellcheck="false" placeholder="only if the server has --token">
     <div class="hint" id="hint">FORWARD / LEFT / RIGHT: tap to keep it on (tap again to stop), or hold to move only while held. Between walking and turning the robot stops and settles, then switches policy. Settings apply at the next STAND UP.</div>
@@ -205,6 +207,7 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
     tpol: store.get("tpol", "z12_p"),
     vx: store.get("vx", "0.02"),
     lpf: store.get("lpf", "0.7"),
+    gscale: store.get("gscale", "1"),
     gate: store.get("gate", "on"),
     token: store.get("token", "")
   };
@@ -308,7 +311,7 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
     const st = S.state;
     if (st === "ready") act("engage");
     else if (st === "engaged") { setMode("stop"); act("stop"); }
-    else act("start", { run: cfg.policy, turn_run: cfg.tpol, vx: parseFloat(cfg.vx) || 0.02, act_lpf: parseFloat(cfg.lpf) || 0.7, gate: cfg.gate !== "off" });
+    else act("start", { run: cfg.policy, turn_run: cfg.tpol, vx: parseFloat(cfg.vx) || 0.02, act_lpf: parseFloat(cfg.lpf) || 0.7, gait_scale: parseFloat(cfg.gscale) || 1, gate: cfg.gate !== "off" });
   });
   $("abort").addEventListener("click", () => { buzz(25); act("stop"); });
 
@@ -361,7 +364,7 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba
   document.addEventListener("contextmenu", e => e.preventDefault());
 
   // settings
-  const fields = { host: "host", policy: "policy", tpol: "tpol", vx: "vx", lpf: "lpf", gate: "gate", token: "token" };
+  const fields = { host: "host", policy: "policy", tpol: "tpol", vx: "vx", lpf: "lpf", gscale: "gscale", gate: "gate", token: "token" };
   $("gear").addEventListener("click", () => {
     for (const [k, id] of Object.entries(fields)) $(id).value = cfg[k];
     $("sheet").classList.add("open");
