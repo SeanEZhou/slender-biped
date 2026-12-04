@@ -21,7 +21,7 @@ cmd = ["scripts/gpu_python.sh", "scripts/train.py", "--name", name, "--model", o
        "--num-envs", str(a["num_envs"]), "--episode-length", str(a["episode_length"]),
        "--lr", str(a["lr"]), "--entropy", str(a["entropy"]), "--gamma", str(a["gamma"]),
        "--init", "runs/z9_a5m/params_0020M.pkl",
-       "--anchor", "2.0", "--anchor-calm", "0.10,0.05,0.6,0.6", "--anchor-wz", "0", "--mirror", str(a["mirror"]),
+       "--anchor", os.environ.get("ANCHOR", "2.0"), "--anchor-calm", "0.10,0.05,0.6,0.6", "--anchor-wz", "0", "--mirror", str(a["mirror"]),
        "--rw", *a["rw"], "--set", *a["set"], *extra]
 print(" ".join(cmd), flush=True)
 with open(ROOT / "runs" / f"{name}.log", "w") as log:

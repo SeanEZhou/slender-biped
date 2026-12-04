@@ -48,7 +48,7 @@ Everything the project has learned, from servo modelling to reward weights to ro
 - **The study:** [1. Concept](#1-concept) · [2. Design](#2-design-before-any-training) · [3. Training](#3-training) · [4. Results](#4-results)
 - **Toward the real robot:** [5. P0 printable leg](#5-toward-hardware-the-p0-printable-leg) · [6. Training on the as-built model](#6-training-on-the-as-built-model) · [7. Real steps](#7-walking-with-real-steps-round-4) · [8. Walking on a line](#8-walking-on-a-line-round-5)
 - **Building the body:** [9. Torso](#9-torso-design) · [10. Head](#10-head-design) · [11. Power delivery](#11-power-delivery) · [12. Full-body assembly and load test](#12-full-body-assembly-and-load-test) · [13. IMU](#13-imu) · [18. Internal electronics](#18-internal-electronics)
-- **On the robot:** [14. Sim to real: standing and recovering](#14-sim-to-real-standing-and-recovering-on-the-robot) · [15. Big feet for soft rugs](#15-big-feet-for-soft-rugs) · [16. Walking on the big pads](#16-walking-on-the-big-pads) · [17. Full-body walking](#17-full-body-walking) · [19. Onboard power and compute](#19-onboard-power-and-compute)
+- **On the robot:** [14. Sim to real: standing and recovering](#14-sim-to-real-standing-and-recovering-on-the-robot) · [15. Big feet for soft rugs](#15-big-feet-for-soft-rugs) · [16. Walking on the big pads](#16-walking-on-the-big-pads) · [17. Full-body walking](#17-full-body-walking) · [19. Onboard power and compute](#19-onboard-power-and-compute) · [20. Consistent walking on rugs](#20-consistent-walking-on-rugs)
 - **Reference:** [Lessons learned](docs/lessons.md) · [Engineering practices](#engineering-practices) · [Reproduce](#reproduce) · [Repository map](#repository-map) · [Limitations and next steps](#limitations-and-next-steps)
 
 An end-to-end robotics design study:
@@ -1477,6 +1477,37 @@ in all 7 trials ([results/robot31/NOTES.md](results/robot31/NOTES.md)). A separa
 reference (round 32: on one leg, the hip turns the body and carries the lifted leg around) made left turns work. The
 runner now switches between the walker and the turning policy at rest points, and the phone app drives both. Round 34's `z14_p`, on the pair-turn reference, turns left on a tighter radius and repeatedly (three
 full turns in one trial) once the settle gate is off.
+
+## 20. Consistent walking on rugs
+
+On a hard floor the walkers of §19.2 reached 30+ steps per walk. On the soft home rugs most walks fell sideways
+within about 10 steps: on 2026-12-03 `z9_a5m` managed 2–10 steps, every walk tipping sideways. Four rounds of
+training tried to fix this in simulation, each a fine-tune of `z9_a5m`. None walked better on the robot:
+
+- **More varied ground (rounds 41–42, `z21_tc`, `z22_*`):** pebbles and ridges near the next landing, difficulty
+  levels, softer and patchy rugs. Better than `z9_a5m` in simulation and on a firm rug, not on the soft rugs.
+- **A rug that gives more sideways than forward (round 43, `z23_*`):** on pile, a 150 × 50 mm sole resists tipping
+  sideways only about 1/9 as much as forward. A simulated rug like that reproduced the robot's sideways falls
+  (`z9_a5m` dropped from 96 % to 20–40 % of walks still up). The fine-tunes on it were no better on the robot
+  ([results/robot43/NOTES.md](results/robot43/NOTES.md)).
+- **Memory and knowing the floor (round 44, `z24_*`):** 8 frames of history didn't help. Giving the policy the true
+  floor values did help in simulation, but only once the policy was let move further from `z9_a5m`, and it can't run
+  on the robot. The version without them that could, `z24_r1_a05`, fell on the robot.
+
+**The fix was the foot, not the training.** The A02e soles keep the A02 foot's ankle socket and rib on a flat
+board and add a half ellipse along the whole outer edge: 75 mm along the foot and 40 mm out, with three outward spars
+into the socket and rib ([`build_foot_disc.py`](hardware/ankle_p1/cad/build_foot_disc.py); left and right print
+files in [`exports/stl/print_ready/`](hardware/ankle_p1/exports/stl/print_ready), `A02e75x40_*`). The outer edge
+moves from 25 to 65 mm from the ankle line, and on pile the sole's sideways tipping stiffness rises from about 1/9
+to about 1/2 of its forward one. Each foot weighs about 44 g printed (A02: 29 g).
+
+On the **A02e 40 mm soles**, **`z9_a5m` and `z23_r0` walk consistently on the rug**: 40+ steps per walk, most 60–88,
+with no falls in 12 logged walks between them (2026-12-03 evening, settle gate off, 0.02 m/s). They sometimes veer
+left. `z23_r0` is the round-43 control: a fine-tune held closely to `z9_a5m`, on a rug as soft sideways as forward.
+Every policy trained further from `z9_a5m` (`z23_r1`, `z22_h`, `z21_tc`, `z24_r1_a05`) fell within its first three
+walks. Whatever the simulator taught beyond `z9_a5m` hasn't carried over to the robot. The next step is to model the
+A02e soles in the simulator and check that it ranks the policies as the robot does
+([results/robot44/NOTES.md](results/robot44/NOTES.md)).
 
 ## Limitations and next steps
 

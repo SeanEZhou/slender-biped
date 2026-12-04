@@ -417,6 +417,36 @@ def install_lcp(coef, n_sensor, idx=""):
     ppo_losses.compute_ppo_loss = loss
 
 
+def mirror_map(env):
+    """The mirror image of the actor's input: state[..., perm] * sign. Also the joint swap perm_j and where the
+    current frame starts (x0). Round 44: history frames and the rug oracle."""
+    c = env.cfg
+    assert not (c.obs_vel or c.obs_accel or c.obs_line or c.obs_hold_u), "mirror map: plain inputs, history, rug oracle"
+    nj = env.nj
+    perm_j = np.concatenate([np.asarray(env.right_idx), np.asarray(env.left_idx)])
+    # state = [rug oracle 2 x 7 (obs_rug), obs_hist x frame, frame, cmd 3, clock 2]
+    # frame = [g 3, w 3, q nj, 0.1 qd nj, action nj]
+    F = 6 + 3 * nj
+    fperm = np.concatenate([np.arange(6), 6 + perm_j, 6 + nj + perm_j, 6 + 2 * nj + perm_j])
+    fsign = np.concatenate([[1, -1, 1, -1, 1, -1], np.ones(3 * nj)])
+    ps, ss, x0 = [], [], 0
+    if c.obs_rug:                                          # round 44: the two feet's blocks swap
+        n = env.RUG_OBS
+        ps.append(np.concatenate([np.arange(n, 2 * n), np.arange(n)]))
+        ss.append(np.ones(2 * n))
+        x0 = 2 * n
+    for _ in range(c.obs_hist):                            # round 44: each past frame mirrors as the current one
+        ps.append(x0 + fperm)
+        ss.append(fsign)
+        x0 += F
+    ps.append(x0 + np.concatenate([fperm, F + np.arange(5)]))
+    ss.append(np.concatenate([fsign, [1, -1, -1, -1, -1]]))
+    perm, sign = np.concatenate(ps), np.concatenate(ss).astype(np.float32)
+    assert len(perm) == env.observation_size["state"][0], (len(perm), env.observation_size)
+    assert sorted(perm.tolist()) == list(range(len(perm)))
+    return perm, sign, perm_j, x0
+
+
 def install_anchor_mirror(env, anchor, anchor_restore, anchor_vx, mirror, anchor_calm=(), anchor_wz=0.02):
     """2026-11-22 (round 29): two extra policy losses for fine-tunes.
     anchor: keep the start checkpoint's walking. Fine-tunes from a good policy drifted away from it (round 27: the
@@ -428,14 +458,9 @@ def install_anchor_mirror(env, anchor, anchor_restore, anchor_vx, mirror, anchor
     mirror image of the mean action for the mirrored input (round 27's policies learned a weak weight shift before left
     steps only: the left limp). The mirror is the env's mirror_aug map (left/right swap, phase + pi)."""
     c = env.cfg
-    assert not (c.obs_vel or c.obs_accel or c.obs_line or c.obs_hist or c.obs_hold_u), "mirror map: plain inputs only"
+    perm, sign, perm_j, x0 = mirror_map(env)
     nj = env.nj
-    perm_j = np.concatenate([np.asarray(env.right_idx), np.asarray(env.left_idx)])
-    # state = [g 3, w 3, q nj, 0.1 qd nj, action nj, cmd 3, clock 2]
-    perm = np.concatenate([np.arange(6), 6 + perm_j, 6 + nj + perm_j, 6 + 2 * nj + perm_j, 6 + 3 * nj + np.arange(5)])
-    sign = np.concatenate([[1, -1, 1, -1, 1, -1], np.ones(3 * nj), [1, -1, -1, -1, -1]]).astype(np.float32)
-    assert len(perm) == env.observation_size["state"][0], (len(perm), env.observation_size)
-    i_vx = 6 + 3 * nj
+    i_vx = x0 + 6 + 3 * nj                                 # the current frame starts at x0
     orig = ppo_losses.compute_ppo_loss
     if anchor_restore is not None:
         norm0, pol0 = jax.device_put(anchor_restore[0]), jax.device_put(anchor_restore[1])
@@ -457,8 +482,8 @@ def install_anchor_mirror(env, anchor, anchor_restore, anchor_vx, mirror, anchor
                 w = w * jnp.clip(1.0 - jnp.abs(x[..., i_vx + 2]) / anchor_wz, 0.0, 1.0)   # not while turning (wz)
             if anchor_calm:
                 t0, ts, w0, ws = anchor_calm
-                tilt = jnp.arccos(jnp.clip(-x[..., 2] / jnp.linalg.norm(x[..., 0:3], axis=-1), -1.0, 1.0))
-                wxy = jnp.linalg.norm(x[..., 3:5], axis=-1)
+                tilt = jnp.arccos(jnp.clip(-x[..., x0 + 2] / jnp.linalg.norm(x[..., x0:x0 + 3], axis=-1), -1.0, 1.0))
+                wxy = jnp.linalg.norm(x[..., x0 + 3:x0 + 5], axis=-1)
                 w = w * jnp.exp(-(jax.nn.relu(tilt - t0) / ts) ** 2 - (jax.nn.relu(wxy - w0) / ws) ** 2)
                 metrics = dict(metrics, anchor_w=jnp.mean(w))
             la = jnp.mean(w * jnp.sum((mu - mu0) ** 2, -1))

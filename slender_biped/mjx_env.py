@@ -473,6 +473,8 @@ class EnvConfig:
     obs_vel: str = ""                  # "" | "oracle" (true heading-frame vx, vy) | "odo" (stance-leg odometry estimate)
     obs_accel: bool = False            # accelerometer specific force (body frame, in g) with per-episode bias
     obs_hist: int = 0                  # past control steps of [gravity, gyro, q, qd, action] stacked in front
+    obs_rug: bool = False              # round 44 (sim only): the floor under each foot as policy inputs (an oracle for
+                                       # what memory could infer): hard, log k pitch / roll / sink, travel sink / pitch / roll
     odo_noise: float = 0.002           # m, per-step tip-position noise from joint encoders (0.005 rad x ~0.35 m)
     odo_bias: float = 0.01             # m/s, per-episode velocity bias (calibration) std
     odo_scale: float = 0.1             # per-episode scale error (leg-length / kinematics) half-range
@@ -686,7 +688,7 @@ class SlenderBipedEnv(Env):
         self._frame_size = 3 + 3 + 3 * self.nj                       # history frame: gravity, gyro, q, qd, action
         self._base_size = self._frame_size + 3 + 2
         self._extra_size = ({"": 0, "oracle": 2, "odo": 2}[cfg.obs_vel] + 3 * cfg.obs_accel + int(cfg.obs_line)
-                            + cfg.obs_hist * self._frame_size)
+                            + 2 * self.RUG_OBS * int(cfg.obs_rug) + cfg.obs_hist * self._frame_size)
         self._state_size = self._extra_size + self._base_size
         # critic extras: averaged velocity + odometry estimate (track_vy), true and estimated path offset (line)
         self._priv_extra = 6 if cfg.rw.get("line", 0.0) else 4 if cfg.rw.get("track_vy", 0.0) else 0
@@ -712,6 +714,8 @@ class SlenderBipedEnv(Env):
             m += [0.0, 0.0, 1.0]; s += [0.2, 0.2, 0.2]
         if c.obs_line:
             m += [0.0]; s += [0.15]
+        if c.obs_rug:
+            m += [0.3, 2.5, 1.0, 8.6, 0.3, 0.5, 0.8] * 2; s += [0.46, 1.2, 1.8, 0.8, 0.25, 0.4, 0.8] * 2
         for _ in range(c.obs_hist):
             m += list(base_mean[:self._frame_size]); s += list(base_std[:self._frame_size])
         return np.array(m), np.array(s)
@@ -1760,6 +1764,20 @@ class SlenderBipedEnv(Env):
         return state.replace(pipeline_state=data, obs=obs, reward=reward, done=done, metrics=metrics, info=info)
 
     # ------------------------------------------------------------------ observations
+    RUG_OBS = 7
+
+    def _rug_obs(self, info, mir):
+        """Round 44 oracle: per foot [hard, log k_pitch, log k_roll, log k_sink, 100 span_sink, 10 span_pitch,
+        10 span_roll]; a hard floor reads as very stiff with no travel. Feet swap in the mirror."""
+        rk, rs = info["rug_k"], info["rug_span"]
+        rf = info.get("rug_rollf", jp.ones(2))
+        h = info["rug_hard"].astype(float)
+        soft = jp.stack([jp.log(rk[:, 0]), jp.log(rk[:, 0] * rf[0]), jp.log(rk[:, 1]),
+                         100 * rs[:, 0], 10 * rs[:, 1], 10 * rs[:, 1] * rf[1]], -1)
+        hard = jp.array([jp.log(100.0), jp.log(100.0), jp.log(30000.0), 0.0, 0.0, 0.0])
+        o = jp.concatenate([h[:, None], jp.where(h[:, None] > 0, hard, soft)], -1)       # (2, 7)
+        return jp.where(mir, o[::-1], o).ravel()
+
     def _obs(self, data, info, action, tau, rng):
         c = self.cfg
         quat = data.qpos[3:7]
@@ -1813,6 +1831,8 @@ class SlenderBipedEnv(Env):
             extra.append(info["acc"] * fy)
         if c.obs_line:
             extra.append(jp.clip(info["y_est"], -0.5, 0.5)[None] * fy[1])
+        if c.obs_rug:
+            extra.append(self._rug_obs(info, mir))
         if c.obs_hist:
             extra.append(info["hist"].ravel())
         state = jp.concatenate(extra + [frame, cmd, clock])

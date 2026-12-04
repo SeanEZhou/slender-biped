@@ -1,0 +1,12 @@
+== n128 sideways 1/6, travel x1.75
+gait z24_or_na (params_0040M.pkl) sim robot vx 0.02 n 128 24s | c_K2ip settle_gate_u=[] model="hw_ank3_b150_m4_10dof" rug=true rug_hard_prob=0.0 rug_k_rot=[2.5,2.5] rug_span_rot=[0.08,0.08] rug_k_z=[2000.0,2000.0] rug_span_z=[0.006,0.006] rug_recover_tau=0.03 rug_roll_k=[0.1667,0.1667] rug_roll_span=[1.75,1.75]
+  up  94%  walked   4.0 cm (median of up)  touchdowns 826  |  landing speed p50   67 p90  177 mm/s  jolt after td p50  13.1 p90  16.3  mid-swing   7.6 (deg/s per tick)  clearance p10  1.6 p50  3.0 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 98 % of the time: 3.18 s per step (stretches p50 1.18 s); a step every 3.26 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 22.8 p50 26.5 deg; peak in the swing p50 29.6 (lift-off / peak 90%)
+== n128 sideways 1/12, travel x2.5
+gait z24_or_na (params_0040M.pkl) sim robot vx 0.02 n 128 24s | c_K2ip settle_gate_u=[] model="hw_ank3_b150_m4_10dof" rug=true rug_hard_prob=0.0 rug_k_rot=[2.5,2.5] rug_span_rot=[0.08,0.08] rug_k_z=[2000.0,2000.0] rug_span_z=[0.006,0.006] rug_recover_tau=0.03 rug_roll_k=[0.0833,0.0833] rug_roll_span=[2.5,2.5]
+  up  91%  walked   3.7 cm (median of up)  touchdowns 866  |  landing speed p50   67 p90  185 mm/s  jolt after td p50  12.9 p90  15.9  mid-swing   8.3 (deg/s per tick)  clearance p10  1.5 p50  3.1 mm
+  gate holding (clock stopped) 0.0 % of the walking time
+  both feet down 97 % of the time: 2.98 s per step (stretches p50 1.16 s); a step every 3.06 s; neither down 0 %
+  legs apart at lift-off (hip roll L - R): p10 22.8 p50 26.5 deg; peak in the swing p50 29.5 (lift-off / peak 90%)
